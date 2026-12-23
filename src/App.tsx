@@ -72,7 +72,7 @@ export function App() {
           <div className="hud-line small muted">
             <span>{level.into}/{level.needed} XP</span>
             <span>{streak(data.completions, today)} dias seguidos</span>
-            <span className="gold">{coinBalance(data)} moedas</span>
+            <span className="gold">{coinBalance(data, today)} moedas</span>
           </div>
         </div>
         <button className="btn ghost" onClick={() => go('claude')} aria-current={route === 'claude' ? 'page' : undefined}>

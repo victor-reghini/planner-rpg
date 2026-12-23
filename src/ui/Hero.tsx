@@ -7,13 +7,14 @@ import { parseBackup } from '../store/storage'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, Meter, Sheet } from './components'
 import { Radar } from './Radar'
+import { Year } from './Year'
 
 export function Hero({ store }: { store: Store }) {
   const { data, today, update } = store
   const [adding, setAdding] = useState(false)
   const [backup, setBackup] = useState('')
   const [message, setMessage] = useState('')
-  const coins = coinBalance(data)
+  const coins = coinBalance(data, today)
 
   const score = (area: (typeof AREAS)[number]['id'], until: string) => {
     const l = levelFor(areaXp(data.completions.filter((c) => c.date <= until), area), 60, 30)
@@ -53,6 +54,7 @@ export function Hero({ store }: { store: Store }) {
     <>
       <h1>Herói</h1>
       <Radar axes={axes} />
+      <Year store={store} />
 
       <section className="panel">
         <h2>Atributos</h2>

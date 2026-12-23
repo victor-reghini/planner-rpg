@@ -8,6 +8,12 @@ import { dueSoon, money } from '../domain/finance'
 import { habitAmount, HABITS } from '../domain/habits'
 import { AreaTag, LoadChip, Meter } from './components'
 import { addWater } from './Nutrition'
+import { CheckInCard, DayRing, FocusTimer, Glass, QuickAdd, WeekStrip } from './TodayCards'
+
+const greeting = () => {
+  const h = new Date().getHours()
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
+}
 
 type Row = { at: string; mission: Mission } | { at: string; event: CalEvent }
 
@@ -29,14 +35,19 @@ export function Today({ store, go }: { store: Store; go: () => void }) {
 
   return (
     <>
-      <div className="title-row">
-        <h1>{formatDay(today)}</h1>
-        <LoadChip load={plan.load} />
+      <div className="hero-day">
+        <div>
+          <h1>{greeting()}, {data.settings.name}</h1>
+          <p className="muted capitalize">
+            {formatDay(today)}. {plan.busyMinutes ? `${formatDuration(plan.busyMinutes)} ocupadas na agenda.` : 'Agenda livre.'}
+            {plan.shortSleep && ' Você dormiu pouco, então o dia ficou mais leve.'}
+          </p>
+          <LoadChip load={plan.load} />
+        </div>
+        <DayRing done={done} total={total} />
       </div>
-      <p className="muted">
-        {plan.busyMinutes ? `${formatDuration(plan.busyMinutes)} ocupadas na agenda.` : 'Agenda livre.'}
-        {plan.shortSleep && ' Você dormiu pouco, então o dia ficou mais leve.'}
-      </p>
+      <WeekStrip store={store} />
+      <QuickAdd store={store} />
 
       {total > 0 && (
         <section className="quest-progress">
@@ -59,11 +70,11 @@ export function Today({ store, go }: { store: Store; go: () => void }) {
             const info = HABITS[link.kind]
             const amount = habitAmount(data, link, today)
             return (
-              <div key={task.id} className={`habit ${done ? 'done' : ''}`}>
+              <div key={task.id} className={`habit ${done ? 'done' : ''} ${link.kind === 'agua' ? 'water' : ''}`}>
                 <button className="check" aria-pressed={done} aria-label={`Concluir ${task.title}`} onClick={() => toggle(task)}>{done ? '✓' : ''}</button>
                 <div>
                   <span className="mission-title">{task.title}</span>
-                  <Meter value={amount} max={link.target} color={areaColor(task.area)} label={task.title} />
+                  {link.kind === 'agua' ? <Glass value={amount} max={link.target} /> : <Meter value={amount} max={link.target} color={areaColor(task.area)} label={task.title} />}
                   <span className="meta">{amount.toLocaleString('pt-BR')} de {link.target.toLocaleString('pt-BR')} {info.unit}</span>
                 </div>
                 {link.kind === 'agua' ? (
@@ -121,12 +132,15 @@ export function Today({ store, go }: { store: Store; go: () => void }) {
                 </span>
               </button>
               {row.mission.task.link && !row.mission.done && (
-                <a className="open-module" href={`#${HABITS[row.mission.task.link.kind].route}`}>Abrir {HABITS[row.mission.task.link.kind].route === 'treino' ? 'treino' : 'biblioteca'} ›</a>
+                row.mission.task.link.kind !== 'foco' && <a className="open-module" href={`#${HABITS[row.mission.task.link.kind].route}`}>Abrir {row.mission.task.link.kind === 'treino' ? 'treino' : 'biblioteca'} ›</a>
               )}
             </li>
           ),
         )}
       </ol>
+
+      <FocusTimer store={store} />
+      <CheckInCard store={store} />
 
       {plan.deferred.length > 0 && (
         <details>

@@ -84,6 +84,8 @@ export function Nutrition({ store }: { store: Store }) {
         </button>
       )}
 
+      <Shopping store={store} />
+
       <DayBars title="Calorias" color="var(--area-6)" format={(v) => `${Math.round(v)} kcal`} limit={goal.kcal} limitLabel="meta"
         points={last7(today).map((d) => ({ date: d, value: totals(data.meals.filter((m) => m.date === d)).kcal || undefined }))} />
       <p className="meta">Valores nutricionais e metas são estimativas e não substituem orientação de nutricionista.</p>
@@ -136,5 +138,34 @@ function FoodSheet({ store, date, meal, onClose }: { store: Store; date: string;
         </>
       )}
     </Sheet>
+  )
+}
+
+function Shopping({ store }: { store: Store }) {
+  const { data, update } = store
+  const [name, setName] = useState('')
+  return (
+    <section className="panel">
+      <h2>Lista de compras</h2>
+      <form
+        className="row nowrap"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const item = name.trim()
+          if (item) update((d) => ({ ...d, shopping: [...d.shopping, { id: makeId(), name: item, done: false }] }))
+          setName('')
+        }}
+      >
+        <input id="shopping" aria-label="Item da lista de compras" placeholder="Adicionar item" value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn ghost" type="submit">Incluir</button>
+      </form>
+      {data.shopping.map((s) => (
+        <label key={s.id} className={`inline ${s.done ? 'bought' : ''}`}>
+          <input type="checkbox" checked={s.done} onChange={() => update((d) => ({ ...d, shopping: d.shopping.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) }))} />
+          {s.name}
+        </label>
+      ))}
+      {data.shopping.some((s) => s.done) && <button className="btn ghost" onClick={() => update((d) => ({ ...d, shopping: d.shopping.filter((s) => !s.done) }))}>Limpar comprados</button>}
+    </section>
   )
 }

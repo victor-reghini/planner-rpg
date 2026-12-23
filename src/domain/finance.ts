@@ -1,5 +1,5 @@
 import { addDays, diffDays, fromKey, toKey } from './dates'
-import type { AppData, Card, CardPurchase } from './types'
+import type { AppData, Card, CardPurchase, Debt } from './types'
 
 export const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -35,13 +35,38 @@ export function invoiceItems(card: Card, purchases: CardPurchase[], month: strin
 
 export interface Commitment {
   key: string
-  kind: 'conta' | 'assinatura' | 'fatura'
+  kind: 'conta' | 'assinatura' | 'fatura' | 'dívida'
   id: string
   name: string
   amount: number
   due: string
   category: string
   paid: boolean
+}
+
+/** saldo depois das parcelas já marcadas como pagas */
+export function debtBalance(data: AppData, debt: Debt): number {
+  const n = data.payments.filter((p) => p.key.startsWith(`dívida:${debt.id}:`)).length
+  let balance = debt.balance
+  for (let i = 0; i < n; i++) balance = balance * (1 + debt.rate / 100) - debt.monthly
+  return Math.max(0, +balance.toFixed(2))
+}
+
+/** meses até zerar; null quando a parcela não cobre os juros */
+export function monthsToPayOff(balance: number, monthly: number, rate: number): number | null {
+  let rest = balance
+  let months = 0
+  while (rest > 0.005) {
+    rest = rest * (1 + rate / 100) - monthly
+    if (++months > 600) return null
+  }
+  return months
+}
+
+/** quanto dá para gastar por dia até o fim do mês */
+export function perDay(free: number, today: string) {
+  const days = Number(dayIn(today.slice(0, 7), 31).slice(8)) - Number(today.slice(8)) + 1
+  return { days, value: Math.max(0, free) / days }
 }
 
 export function commitments(data: AppData, month: string): Commitment[] {
@@ -59,6 +84,9 @@ export function commitments(data: AppData, month: string): Commitment[] {
       const total = invoiceItems(c, data.cardPurchases, month).reduce((s, x) => s + x.value, 0)
       return total ? [make('fatura', c.id, `Fatura ${c.name}`, +total.toFixed(2), c.dueDay, 'cartão')] : []
     }),
+    ...data.debts
+      .filter((d) => paid.has(`dívida:${d.id}:${month}`) || debtBalance(data, d) > 0)
+      .map((d) => make('dívida', d.id, d.name, d.monthly, d.day, 'dívidas')),
   ].sort((a, b) => a.due.localeCompare(b.due))
 }
 

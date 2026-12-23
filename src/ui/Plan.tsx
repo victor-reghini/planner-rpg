@@ -9,6 +9,7 @@ import { applyPlan, PLANS } from '../domain/plans'
 import { MODALITIES } from '../domain/training'
 import type { AreaId, Difficulty, Goal, GoalMetric, HabitKind, Modality, Period, Recurrence, Task } from '../domain/types'
 import { makeId, type Store } from '../store/useStore'
+import { Challenges } from './Challenges'
 import { AreaSelect, AreaTag, ConfirmButton, Field, Meter, Sheet } from './components'
 
 const WEEK = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
@@ -22,7 +23,7 @@ export const describeRecurrence = (r: Recurrence): string => {
 }
 
 export function Plan({ store }: { store: Store }) {
-  const [view, setView] = useState<'tarefas' | 'objetivos' | 'planos'>('tarefas')
+  const [view, setView] = useState<'tarefas' | 'objetivos' | 'planos' | 'desafios'>('tarefas')
   const [task, setTask] = useState<Task | 'new' | null>(null)
   const [goal, setGoal] = useState<Goal | 'new' | null>(null)
   const { data, today, update } = store
@@ -31,7 +32,7 @@ export function Plan({ store }: { store: Store }) {
     <>
       <div className="title-row">
         <h1>Plano</h1>
-        {view !== 'planos' && (
+        {(view === 'tarefas' || view === 'objetivos') && (
           <button className="btn" onClick={() => (view === 'tarefas' ? setTask('new') : setGoal('new'))}>
             {view === 'tarefas' ? 'Nova tarefa' : 'Novo objetivo'}
           </button>
@@ -41,6 +42,7 @@ export function Plan({ store }: { store: Store }) {
         <button aria-pressed={view === 'tarefas'} onClick={() => setView('tarefas')}>Tarefas e hábitos</button>
         <button aria-pressed={view === 'objetivos'} onClick={() => setView('objetivos')}>Objetivos</button>
         <button aria-pressed={view === 'planos'} onClick={() => setView('planos')}>Planos</button>
+        <button aria-pressed={view === 'desafios'} onClick={() => setView('desafios')}>Desafios</button>
       </div>
 
       {view === 'tarefas' &&
@@ -120,6 +122,8 @@ export function Plan({ store }: { store: Store }) {
           })}
         </ul>
       )}
+
+      {view === 'desafios' && <Challenges store={store} />}
 
       {task && <TaskSheet store={store} task={task === 'new' ? null : task} onClose={() => setTask(null)} />}
       {goal && <GoalSheet store={store} goal={goal === 'new' ? null : goal} onClose={() => setGoal(null)} />}

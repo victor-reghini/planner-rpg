@@ -44,6 +44,12 @@ export function emptyData(): AppData {
     payments: [],
     wishes: [],
     categoryBudgets: {},
+    checkins: [],
+    focus: [],
+    timer: null,
+    debts: [],
+    challenges: [],
+    shopping: [],
   }
 }
 
@@ -157,6 +163,11 @@ export function demoData(today: string): AppData {
     ],
     wishes: [{ id: 'ws1', title: 'Fone com cancelamento de ruído', price: 900, installments: 3, necessity: 2, category: 'eletrônicos', createdAt: addDays(today, -4) }],
     categoryBudgets: { 'alimentação': 600, lazer: 300, mercado: 900 },
+    checkins: [1, 2, 3, 4, 5, 6].map((ago) => ({ date: addDays(today, -ago), energy: [4, 3, 5, 2, 4, 3][ago - 1], mood: [4, 4, 5, 3, 4, 3][ago - 1] })),
+    focus: [1, 3].map((ago) => ({ id: `f${ago}`, date: addDays(today, -ago), minutes: 50 })),
+    debts: [{ id: 'd1', name: 'Empréstimo pessoal', balance: 2400, monthly: 220, rate: 1.9, day: 25 }],
+    challenges: [{ id: 'ch1', title: '21 dias de leitura', days: 21, start: addDays(today, -9), taskIds: ['t6'] }],
+    shopping: [{ id: 'sh1', name: 'Ovos', done: false }, { id: 'sh2', name: 'Peito de frango', done: false }, { id: 'sh3', name: 'Banana', done: true }],
     tasks,
     completions,
     metrics,

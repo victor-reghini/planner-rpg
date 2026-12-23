@@ -5,6 +5,8 @@ Um módulo por vez.
 - [x] **0. Protótipo:** tarefas, objetivos, missões, agenda (.ics e manual), áreas, XP, loja, importação via Claude.
 - [x] **0.2:** primeira versão dos módulos de treino, alimentação, corpo, biblioteca e finanças,
   gráfico radar, hábitos ligados aos módulos e planos prontos.
+- [x] **0.3:** ideias das [referências](REFERENCIAS.md): painel do dia, campo rápido, energia, foco,
+  dívidas, visão do ano, desafios e lista de compras.
 - [ ] **1. Publicação:** deploy no Netlify e service worker.
 - [ ] **2. Contas e dados:** Firebase Auth, API em Netlify Functions, Neon, migração do backup local.
 - [ ] **3. Agenda:** Google Agenda via OAuth, sincronização automática, escrever missões na agenda.

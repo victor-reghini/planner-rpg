@@ -274,3 +274,52 @@ create table wishes (
   category text not null,
   created_at date not null
 );
+
+create table checkins (
+  user_id      text not null references users(id) on delete cascade,
+  date date not null,
+  energy smallint check (energy between 1 and 5),
+  mood smallint check (mood between 1 and 5),
+  note text,
+  primary key (user_id, date)
+);
+
+create table focus_sessions (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  date date not null,
+  minutes integer not null
+);
+
+create table timers (
+  user_id      text not null references users(id) on delete cascade,
+  started_at timestamptz not null,
+  minutes integer not null,
+  primary key (user_id)
+);
+
+create table debts (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  name text not null,
+  balance_cents bigint not null,
+  monthly_cents bigint not null,
+  rate numeric not null default 0,
+  day smallint not null
+);
+
+create table challenges (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  title text not null,
+  days integer not null,
+  start date not null,
+  task_ids text[] not null
+);
+
+create table shopping_items (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  name text not null,
+  done boolean not null default false
+);

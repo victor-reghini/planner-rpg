@@ -35,6 +35,7 @@ export interface DayPlan {
   load: LoadLevel
   busyMinutes: number
   shortSleep: boolean
+  lowEnergy: boolean
   events: CalEvent[]
   missions: Mission[]
   deferred: Deferred[]
@@ -166,7 +167,9 @@ export function planDay(data: AppData, date: string, completions: Completion[] =
   const lastSleep = data.metrics.find((m) => m.date === date)?.sleepHours
   const shortSleep = lastSleep !== undefined && lastSleep < 6
   const base = loadLevel(busyMinutes)
-  const load = shortSleep ? lowerLoad[base] : base
+  const energy = data.checkins.find((c) => c.date === date)?.energy
+  const lowEnergy = energy !== undefined && energy <= 2
+  const load = shortSleep || lowEnergy ? lowerLoad[base] : base
   const budget = BUDGETS[load]
 
   const candidates = data.tasks
@@ -228,7 +231,7 @@ export function planDay(data: AppData, date: string, completions: Completion[] =
   const pending = deferred.filter((d) => !doneToday.has(d.task.id))
 
   missions.sort((a, b) => (a.start || '99').localeCompare(b.start || '99'))
-  return { date, load, busyMinutes, shortSleep, events, missions, deferred: pending, habits }
+  return { date, load, busyMinutes, shortSleep, lowEnergy, events, missions, deferred: pending, habits }
 }
 
 /** Projeta os próximos dias supondo que as missões de cada um serão cumpridas. */

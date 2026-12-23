@@ -12,6 +12,7 @@ export const HABITS: Record<HabitKind, { name: string; unit: string; route: stri
   medidas: { name: 'Registrar medidas', unit: 'registro', route: 'corpo', target: 1, passive: true },
   treino: { name: 'Treinar', unit: 'min', route: 'treino', target: 30, passive: false },
   leitura: { name: 'Ler', unit: 'min', route: 'leituras', target: 20, passive: false },
+  foco: { name: 'Focar (cronômetro)', unit: 'min', route: 'hoje', target: 25, passive: false },
 }
 
 /** hábito que acontece ao longo do dia e não ocupa um horário */
@@ -35,6 +36,8 @@ export function habitAmount(data: AppData, link: HabitLink, date: string): numbe
       return Math.round(data.meals.filter((m) => m.date === date).reduce((s, m) => s + m.protein, 0))
     case 'gastos':
       return data.transactions.filter((t) => t.date === date && t.amount < 0).length
+    case 'foco':
+      return data.focus.filter((f) => f.date === date).reduce((s, f) => s + f.minutes, 0)
     case 'medidas':
       return data.body.filter((b) => b.date === date).length
   }

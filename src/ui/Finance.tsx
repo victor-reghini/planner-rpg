@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { addDays, diffDays, formatDay } from '../domain/dates'
-import { addMonths, canBuy, commitments, firstInvoiceMonth, invoiceItems, money, monthSummary, subscriptionsPerMonth, togglePaid, type Commitment } from '../domain/finance'
+import { addMonths, canBuy, commitments, firstInvoiceMonth, invoiceItems, money, monthSummary, debtBalance, monthsToPayOff, perDay, subscriptionsPerMonth, togglePaid, type Commitment } from '../domain/finance'
 import type { Question } from '../domain/finance'
 import type { Settings } from '../domain/types'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, Meter, PageHead, Segmented, Sheet } from './components'
 
-type View = 'resumo' | 'posso' | 'contas' | 'cartao' | 'extrato'
+type View = 'resumo' | 'posso' | 'contas' | 'cartao' | 'dividas' | 'extrato'
 
 const short = (d: string) => formatDay(d, { day: 'numeric', month: 'short' })
 const monthName = (m: string) => formatDay(`${m}-01`, { month: 'long', year: 'numeric' })
@@ -16,11 +16,12 @@ export function Finance({ store }: { store: Store }) {
   return (
     <>
       <PageHead title="Finanças" />
-      <Segmented value={view} onChange={setView} options={[['resumo', 'Resumo'], ['posso', 'Posso comprar?'], ['contas', 'Contas'], ['cartao', 'Cartão'], ['extrato', 'Extrato']]} />
+      <Segmented value={view} onChange={setView} options={[['resumo', 'Resumo'], ['posso', 'Posso comprar?'], ['contas', 'Contas'], ['cartao', 'Cartão'], ['dividas', 'Dívidas'], ['extrato', 'Extrato']]} />
       {view === 'resumo' && <Summary store={store} />}
       {view === 'posso' && <CanBuy store={store} />}
       {view === 'contas' && <Bills store={store} />}
       {view === 'cartao' && <Cards store={store} />}
+      {view === 'dividas' && <Debts store={store} />}
       {view === 'extrato' && <Ledger store={store} />}
     </>
   )
@@ -58,6 +59,11 @@ function Summary({ store }: { store: Store }) {
       <section className="panel">
         <h2>Livre em {formatDay(today, { month: 'long' })}</h2>
         <strong className={`big ${s.free < 0 ? 'warn-text' : ''}`}>{money(s.free)}</strong>
+        {s.income > 0 && (
+          <p className="per-day">
+            {s.free > 0 ? <>Você pode gastar <strong>{money(perDay(s.free, today).value)} por dia</strong> nos próximos {perDay(s.free, today).days} dias.</> : 'O mês já passou do que entra. Segure os gastos.'}
+          </p>
+        )}
         <div className="between"><span>Renda</span><span className="num">{money(s.income)}</span></div>
         <div className="between"><span>Já gasto</span><span className="num">− {money(s.spent)}</span></div>
         <div className="between"><span>A pagar (contas, assinaturas, faturas)</span><span className="num">− {money(s.pending)}</span></div>
@@ -395,6 +401,52 @@ function Ledger({ store }: { store: Store }) {
             <Field label="Categoria" htmlFor="category"><input id="category" name="category" placeholder="mercado" /></Field>
           </div>
           <Field label="Descrição" htmlFor="description"><input id="description" name="description" /></Field>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+function Debts({ store }: { store: Store }) {
+  const { data, today, update } = store
+  const [adding, setAdding] = useState(false)
+  const [extra, setExtra] = useState(0)
+
+  const freeDate = (months: number) => monthName(addMonths(today.slice(0, 7), months))
+
+  return (
+    <>
+      {data.debts.length === 0 && <p className="empty">Nenhuma dívida cadastrada.</p>}
+      {data.debts.length > 0 && (
+        <Field label="E se eu pagar a mais por mês (R$)?" htmlFor="extra"><input id="extra" type="number" min={0} value={extra || ''} onChange={(e) => setExtra(Number(e.target.value))} /></Field>
+      )}
+      {data.debts.map((d) => {
+        const owed = debtBalance(data, d)
+        const months = monthsToPayOff(owed, d.monthly, d.rate)
+        const faster = extra > 0 ? monthsToPayOff(owed, d.monthly + extra, d.rate) : null
+        return (
+          <section key={d.id} className="panel">
+            <h2>{d.name}</h2>
+            <strong className="big">{money(owed)}</strong>
+            <Meter value={d.balance - owed} max={d.balance} color="var(--area-3)" label="Quanto já foi pago" />
+            <span className="meta">{money(d.monthly)} por mês, juros de {d.rate.toLocaleString('pt-BR')}% ao mês</span>
+            {owed === 0 ? <p>★ Quitada!</p> : months === null ? <p className="warn-text">⚠ A parcela não cobre os juros: a dívida só cresce.</p> : <p>Livre em <strong>{freeDate(months)}</strong> ({months} parcelas).</p>}
+            {faster !== null && owed > 0 && <p className="meta">Com {money(extra)} a mais: {freeDate(faster)}{months !== null ? `, ${months - faster} meses antes` : ''}.</p>}
+            <ConfirmButton confirm="Excluir dívida?" onConfirm={() => update((x) => ({ ...x, debts: x.debts.filter((y) => y.id !== d.id) }))}>Excluir</ConfirmButton>
+          </section>
+        )
+      })}
+      <p className="meta">As parcelas aparecem em Contas. Marque como paga para abater o saldo.</p>
+      <button className="btn ghost" onClick={() => setAdding(true)}>Nova dívida</button>
+      {adding && (
+        <Sheet title="Nova dívida" onClose={() => setAdding(false)} onSubmit={(f) => update((d) => ({ ...d, debts: [...d.debts, { id: makeId(), name: String(f.get('name')).trim(), balance: Number(f.get('balance')), monthly: Number(f.get('monthly')), rate: Number(f.get('rate')) || 0, day: Number(f.get('day')) }] }))}>
+          <Field label="Nome" htmlFor="name"><input id="name" name="name" required autoFocus /></Field>
+          <div className="grid-2">
+            <Field label="Saldo devedor (R$)" htmlFor="balance"><input id="balance" name="balance" type="number" min={1} step="any" required /></Field>
+            <Field label="Parcela (R$)" htmlFor="monthly"><input id="monthly" name="monthly" type="number" min={1} step="any" required /></Field>
+            <Field label="Juros ao mês (%)" htmlFor="rate"><input id="rate" name="rate" type="number" min={0} max={30} step="any" defaultValue={0} /></Field>
+            <Field label="Dia do vencimento" htmlFor="day"><input id="day" name="day" type="number" min={1} max={31} required /></Field>
+          </div>
         </Sheet>
       )}
     </>

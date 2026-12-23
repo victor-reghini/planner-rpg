@@ -1,5 +1,5 @@
 import { addDays } from './dates'
-import type { AppData, AreaId, Completion, Difficulty } from './types'
+import type { AppData, AreaId, Challenge, Completion, Difficulty } from './types'
 
 export const REWARD_BY_DIFFICULTY: Record<Difficulty, { xp: number; coins: number }> = {
   facil: { xp: 10, coins: 5 },
@@ -32,8 +32,32 @@ export const rankTitle = (level: number): string =>
 export const totalXp = (c: Completion[]) => c.reduce((s, x) => s + x.xp, 0)
 export const areaXp = (c: Completion[], area: AreaId) => totalXp(c.filter((x) => x.area === area))
 
-export const coinBalance = (data: AppData) =>
-  data.completions.reduce((s, c) => s + c.coins, 0) - data.purchases.reduce((s, p) => s + p.cost, 0)
+/** dias desde o início em que todas as tarefas do desafio foram concluídas */
+export function challengeDays(data: AppData, challenge: Challenge, today: string): string[] {
+  if (!challenge.taskIds.length) return []
+  const done = new Set(data.completions.map((c) => `${c.taskId}|${c.date}`))
+  const out: string[] = []
+  for (let d = challenge.start; d <= today && out.length < challenge.days; d = addDays(d, 1))
+    if (challenge.taskIds.every((id) => done.has(`${id}|${d}`))) out.push(d)
+  return out
+}
+
+export const challengeBonus = (c: Challenge) => c.days * 3
+
+export const coinBalance = (data: AppData, today: string) =>
+  data.completions.reduce((s, c) => s + c.coins, 0) +
+  data.challenges.filter((c) => challengeDays(data, c, today).length >= c.days).reduce((s, c) => s + challengeBonus(c), 0) -
+  data.purchases.reduce((s, p) => s + p.cost, 0)
+
+/** 0 a 10 por área, pela constância nos últimos 30 dias (12 missões = nota máxima) */
+export function balance(completions: Completion[], areas: AreaId[], today: string) {
+  const since = addDays(today, -29)
+  const scores = areas.map((area) => ({
+    area,
+    score: Math.min(10, (completions.filter((c) => c.area === area && c.date >= since).length / 12) * 10),
+  }))
+  return { scores, average: scores.reduce((s, x) => s + x.score, 0) / scores.length }
+}
 
 /** dias seguidos com ao menos uma missão; o dia de hoje ainda em aberto não quebra a sequência */
 export function streak(completions: Completion[], today: string): number {

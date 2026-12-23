@@ -25,7 +25,7 @@ export interface Task {
   link?: HabitLink
 }
 
-export type HabitKind = 'agua' | 'treino' | 'leitura' | 'refeicoes' | 'proteina' | 'sono' | 'gastos' | 'medidas'
+export type HabitKind = 'agua' | 'treino' | 'leitura' | 'refeicoes' | 'proteina' | 'sono' | 'gastos' | 'medidas' | 'foco'
 
 export interface HabitLink {
   kind: HabitKind
@@ -306,4 +306,48 @@ export interface AppData {
   payments: Payment[]
   wishes: Wish[]
   categoryBudgets: Record<string, number>
+  checkins: CheckIn[]
+  focus: FocusSession[]
+  timer: { startedAt: number; minutes: number } | null
+  debts: Debt[]
+  challenges: Challenge[]
+  shopping: ShoppingItem[]
+}
+
+export interface CheckIn {
+  date: string
+  energy?: number
+  mood?: number
+  note?: string
+}
+
+export interface FocusSession {
+  id: string
+  date: string
+  minutes: number
+}
+
+export interface Debt {
+  id: string
+  name: string
+  /** saldo devedor no cadastro */
+  balance: number
+  monthly: number
+  /** juros ao mês, em % */
+  rate: number
+  day: number
+}
+
+export interface Challenge {
+  id: string
+  title: string
+  days: number
+  start: string
+  taskIds: string[]
+}
+
+export interface ShoppingItem {
+  id: string
+  name: string
+  done: boolean
 }
