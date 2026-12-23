@@ -1,15 +1,18 @@
 # Arquitetura
 
-## Hoje (protótipo)
+## Hoje
 
-Aplicação React + TypeScript (Vite) que roda inteira no navegador. Não há servidor, conta ou banco:
-os dados ficam no `localStorage`.
+Aplicação React + TypeScript (Vite). Funciona inteira no navegador (`localStorage`) e, quando
+[configurada](NUVEM.md), entra com Google e sincroniza com o Postgres por uma Netlify Function.
 
 ```
-src/domain/   regras puras e testadas (missões, XP, .ics, importação do Claude)
-src/store/    persistência atrás da interface Repository
-src/ui/       telas
-db/           esquema proposto para o Neon
+src/domain/          regras puras e testadas (missões, XP, .ics, importação do Claude)
+src/store/           cópia local dos dados
+src/cloud/           login e sincronização
+src/ui/              telas
+server/              API: confere o token e grava o documento do usuário
+netlify/functions/   ponto de entrada da API
+db/                  esquema normalizado proposto
 ```
 
 ## Alvo

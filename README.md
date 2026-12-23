@@ -1,6 +1,7 @@
 # Planner RPG
 
 No ar em https://planner-rpg.netlify.app (cada push na `main` gera um novo deploy).
+Para ligar o login e a sincronização, veja [docs/NUVEM.md](docs/NUVEM.md).
 
 Planner, habit tracker e life tracker gamificado. Suas tarefas e objetivos viram missões diárias,
 ajustadas à sua agenda.
@@ -24,7 +25,8 @@ npm run build
 
 ## Estado
 
-Protótipo que roda só no navegador, com os dados no `localStorage`. O primeiro acesso mostra dados de exemplo.
+Protótipo. Sem login, os dados ficam no `localStorage`; com a [nuvem configurada](docs/NUVEM.md), sincronizam
+entre aparelhos. O primeiro acesso mostra dados de exemplo.
 
 - [Arquitetura e regras das missões](docs/ARQUITETURA.md)
 - [Integração com o Claude](docs/INTEGRACAO-CLAUDE.md)

@@ -1,3 +1,5 @@
+-- A API atual guarda um documento por usuário na tabela app_state (ver server/state.ts),
+-- criada sozinha. O que segue é o desenho normalizado para as próximas etapas.
 -- Esquema proposto para o Neon (Postgres). Ainda não é usado pelo protótipo.
 -- Espelha src/domain/types.ts. Toda tabela é filtrada por user_id nas funções do servidor.
 

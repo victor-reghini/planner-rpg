@@ -4,7 +4,7 @@ import { REWARD_BY_DIFFICULTY } from '../domain/game'
 import { syncHabits } from '../domain/habits'
 import { demoData } from '../domain/seed'
 import type { AppData, Task } from '../domain/types'
-import { localRepository } from './storage'
+import { localRepository, STORAGE_KEY } from './storage'
 
 export const makeId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
@@ -32,6 +32,16 @@ export function useStore() {
   const [saved, setSaved] = useState(true)
 
   useEffect(() => setSaved(localRepository.save(data)), [data])
+
+  // outra aba aberta mudou os dados: acompanha, para uma não desfazer a outra
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      const next = e.key === STORAGE_KEY ? localRepository.load() : null
+      if (next) setData((d) => (JSON.stringify(d) === JSON.stringify(next) ? d : next))
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   // toda mudança passa pela conferência dos hábitos ligados a módulos
   const update = useCallback((fn: (d: AppData) => AppData) => setData((d) => syncHabits(fn(d), today)), [today])

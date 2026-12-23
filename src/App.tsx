@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { emptyData } from './domain/seed'
 import { coinBalance, levelFor, rankTitle, streak, totalXp } from './domain/game'
+import { useCloud } from './cloud/useCloud'
 import { useStore } from './store/useStore'
+import { Account, ConflictBanner } from './ui/Account'
 import { Agenda } from './ui/Agenda'
 import { ClaudeSync } from './ui/ClaudeSync'
 import { ConfirmButton, Meter } from './ui/components'
@@ -34,6 +36,7 @@ const readRoute = (): Route => {
 
 export function App() {
   const store = useStore()
+  const cloud = useCloud(store)
   const { data, today, saved } = store
   const [route, setRoute] = useState<Route>(readRoute)
 
@@ -82,19 +85,21 @@ export function App() {
 
       <main>
         {!saved && <p className="banner warn">Este navegador não está salvando os dados. Faça um backup em Herói.</p>}
+        <ConflictBanner cloud={cloud} />
         {data.isDemo && (
           <div className="banner">
             <span>Você está vendo dados de exemplo.</span>
             <ConfirmButton confirm="Apagar o exemplo?" onConfirm={() => store.update(() => emptyData())}>
               Começar do zero
             </ConfirmButton>
+            {cloud.enabled && cloud.user === null && <button className="btn" onClick={() => go('heroi')}>Entrar</button>}
           </div>
         )}
         {route === 'hoje' && <Today store={store} go={() => go('plano')} />}
         {route === 'plano' && <Plan store={store} />}
         {route === 'agenda' && <Agenda store={store} />}
         {route === 'vida' && <Modules store={store} />}
-        {route === 'heroi' && <Hero store={store} />}
+        {route === 'heroi' && <Hero store={store} account={<Account cloud={cloud} demo={data.isDemo} />} signedIn={!!cloud.user} />}
         {Page && <Page store={store} />}
       </main>
 

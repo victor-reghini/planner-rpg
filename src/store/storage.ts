@@ -1,4 +1,4 @@
-// Camada de persistência. Hoje é o localStorage; o módulo de contas troca por uma API (Neon).
+// Cópia local (localStorage). Com login, src/cloud/sync.ts a mantém igual à da nuvem.
 import { emptyData } from '../domain/seed'
 import type { AppData } from '../domain/types'
 
@@ -7,7 +7,7 @@ export interface Repository {
   save(data: AppData): boolean
 }
 
-const KEY = 'planner-rpg:v1'
+export const STORAGE_KEY = 'planner-rpg:v1'
 
 export function parseBackup(text: string): AppData {
   const raw = JSON.parse(text) as Partial<AppData>
@@ -20,7 +20,7 @@ export function parseBackup(text: string): AppData {
 export const localRepository: Repository = {
   load() {
     try {
-      const text = localStorage.getItem(KEY)
+      const text = localStorage.getItem(STORAGE_KEY)
       if (!text) return null
       const data = parseBackup(text)
       // exemplo da versão anterior e intocado: recria para mostrar os módulos novos
@@ -32,7 +32,7 @@ export const localRepository: Repository = {
   },
   save(data) {
     try {
-      localStorage.setItem(KEY, JSON.stringify(data))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
       return true
     } catch {
       return false

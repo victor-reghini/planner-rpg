@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { areaColor, AREAS } from '../domain/areas'
 import { addDays } from '../domain/dates'
@@ -9,7 +10,7 @@ import { ConfirmButton, Field, Meter, Sheet } from './components'
 import { Radar } from './Radar'
 import { Year } from './Year'
 
-export function Hero({ store }: { store: Store }) {
+export function Hero({ store, account, signedIn }: { store: Store; account: ReactNode; signedIn: boolean }) {
   const { data, today, update } = store
   const [adding, setAdding] = useState(false)
   const [backup, setBackup] = useState('')
@@ -135,9 +136,11 @@ export function Hero({ store }: { store: Store }) {
         </div>
       </section>
 
+      {account}
+
       <section className="panel">
         <h2>Seus dados</h2>
-        <p className="muted">Por enquanto tudo fica salvo só neste navegador. Copie um backup de vez em quando.</p>
+        <p className="muted">{signedIn ? 'O que você mudar aqui também muda na nuvem.' : 'Sem login, tudo fica salvo só neste navegador. Copie um backup de vez em quando.'}</p>
         <div className="row">
           <button className="btn" onClick={copyBackup}>Copiar backup</button>
           <ConfirmButton confirm="Apagar tudo?" onConfirm={() => update(() => emptyData())}>Apagar tudo</ConfirmButton>
