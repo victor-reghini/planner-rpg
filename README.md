@@ -1,5 +1,7 @@
 # Planner RPG
 
+No ar em https://planner-rpg.netlify.app (cada push na `main` gera um novo deploy).
+
 Planner, habit tracker e life tracker gamificado. Suas tarefas e objetivos viram missões diárias,
 ajustadas à sua agenda.
 
