@@ -1,0 +1,54 @@
+# Arquitetura
+
+## Hoje (protótipo)
+
+Aplicação React + TypeScript (Vite) que roda inteira no navegador. Não há servidor, conta ou banco:
+os dados ficam no `localStorage`.
+
+```
+src/domain/   regras puras e testadas (missões, XP, .ics, importação do Claude)
+src/store/    persistência atrás da interface Repository
+src/ui/       telas
+db/           esquema proposto para o Neon
+```
+
+## Alvo
+
+```
+PWA (Netlify) ──login──▶ Firebase Auth
+      │ ID token
+      ▼
+Netlify Functions /api/* ──▶ Neon (Postgres)
+      ▲
+Netlify Function /mcp ◀── Claude (conector personalizado)
+```
+
+- O navegador nunca fala direto com o banco. As funções validam o ID token do Firebase e filtram tudo por `user_id`.
+- `src/domain` não depende do navegador, então o servidor reaproveita o mesmo motor de missões.
+- Arquivos (comprovantes, fotos): só quando houver necessidade. O Cloud Storage for Firebase exige o plano
+  Blaze (pago por uso); o Netlify Blobs é a alternativa.
+
+## Como o motor de missões decide
+
+1. Soma o tempo ocupado na agenda entre a hora de acordar e a de dormir.
+2. Classifica o dia e define o limite:
+
+   | Dia | Agenda | Missões | Minutos |
+   |---|---|---|---|
+   | leve | menos de 4h | até 6 | até 270 |
+   | normal | 4h a 7h | até 4 | até 180 |
+   | corrido | 7h ou mais | até 2 | até 60 |
+
+   Menos de 6h de sono baixa um nível.
+3. Pontua cada tarefa devida por prioridade, prazo, meta semanal, atraso do objetivo e área esquecida há 3 dias.
+4. Encaixa as melhores nos horários livres. O que não cabe aparece em "Ficaram para depois".
+
+O plano é calculado a partir do histórico até a véspera, então concluir uma missão não reordena o dia.
+
+## Limitações conhecidas
+
+- Sem sincronização entre aparelhos.
+- A agenda é importada por arquivo `.ics`, sem atualização automática. Repetições mensais e anuais
+  entram só na primeira data, e horários com fuso diferente do aparelho não são convertidos (exceto UTC).
+- Sem uso offline (ainda não há service worker).
+- O plano não considera a hora atual: uma missão pode aparecer num horário que já passou.
