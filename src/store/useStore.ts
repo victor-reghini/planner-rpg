@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toKey } from '../domain/dates'
 import { REWARD_BY_DIFFICULTY } from '../domain/game'
+import { syncHabits } from '../domain/habits'
 import { demoData } from '../domain/seed'
 import type { AppData, Task } from '../domain/types'
 import { localRepository } from './storage'
@@ -24,12 +25,16 @@ function useToday() {
 
 export function useStore() {
   const today = useToday()
-  const [data, setData] = useState<AppData>(() => localRepository.load() ?? demoData(toKey(new Date())))
+  const [data, setData] = useState<AppData>(() => {
+    const now = toKey(new Date())
+    return syncHabits(localRepository.load() ?? demoData(now), now)
+  })
   const [saved, setSaved] = useState(true)
 
   useEffect(() => setSaved(localRepository.save(data)), [data])
 
-  const update = useCallback((fn: (d: AppData) => AppData) => setData(fn), [])
+  // toda mudança passa pela conferência dos hábitos ligados a módulos
+  const update = useCallback((fn: (d: AppData) => AppData) => setData((d) => syncHabits(fn(d), today)), [today])
 
   const toggleMission = useCallback(
     (task: Task) =>

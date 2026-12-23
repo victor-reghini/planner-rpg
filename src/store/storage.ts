@@ -21,7 +21,11 @@ export const localRepository: Repository = {
   load() {
     try {
       const text = localStorage.getItem(KEY)
-      return text ? parseBackup(text) : null
+      if (!text) return null
+      const data = parseBackup(text)
+      // exemplo da versão anterior e intocado: recria para mostrar os módulos novos
+      const untouched = data.isDemo && !JSON.parse(text).books && data.tasks.every((t) => /^t[1-7]$/.test(t.id))
+      return untouched ? null : data
     } catch {
       return null
     }

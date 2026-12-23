@@ -45,6 +45,22 @@ Netlify Function /mcp ◀── Claude (conector personalizado)
 
 O plano é calculado a partir do histórico até a véspera, então concluir uma missão não reordena o dia.
 
+Hábitos ligados a um módulo (água, proteína, refeições, sono, gastos, medidas) ficam em "Hábitos do dia":
+não ocupam horário nem contam no limite. Treino e leitura continuam sendo missões com horário.
+
+## Hábitos ligados aos módulos
+
+Uma tarefa pode ter `link: { kind, target }`. Quando o registro do módulo atinge a meta, a missão é concluída
+sozinha (`src/domain/habits.ts`); se o registro for apagado, a conclusão sai junto. Vale para os últimos 7 dias.
+
+## "Posso comprar isso?"
+
+Regras fixas em `src/domain/finance.ts`. A parcela é comparada com o dinheiro livre do mês
+(renda − gasto − a pagar − poupança), com um teto por necessidade: 10%, 20%, 35%, 60% e 90%.
+Pioram o resultado: parcela que não cabe nos meses seguintes, orçamento de categoria estourado,
+preço acima de metade da renda (para itens até "útil"), reserva menor que 3 meses de contas e
+desejo caro (espere 72 horas).
+
 ## Limitações conhecidas
 
 - Sem sincronização entre aparelhos.
@@ -52,3 +68,7 @@ O plano é calculado a partir do histórico até a véspera, então concluir uma
   entram só na primeira data, e horários com fuso diferente do aparelho não são convertidos (exceto UTC).
 - Sem uso offline (ainda não há service worker).
 - O plano não considera a hora atual: uma missão pode aparecer num horário que já passou.
+- Compras no cartão entram no orçamento da categoria "cartão" quando a fatura é paga, não na categoria da compra.
+- Não há saldo de conta bancária: o "livre no mês" parte da renda informada.
+- Alimentos e metas nutricionais são estimativas; a base tem cerca de 50 itens.
+- Na biblioteca não há busca de livros online nem capas reais.

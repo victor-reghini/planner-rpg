@@ -14,7 +14,7 @@ Conclusão: o planner não pode depender de o Claude puxar esses dados sozinho.
 ## Fase 1: copiar e colar (pronta)
 
 1. O app gera um pedido.
-2. Você envia ao Claude junto com prints (saúde, tempo de tela, extrato).
+2. Você envia ao Claude junto com prints (saúde, corrida, tempo de tela, extrato) ou a foto de um prato.
 3. O Claude responde com JSON, que o app valida, mostra para conferência e importa.
 
 O formato está em `src/domain/claudeImport.ts`. Reimportar o mesmo bloco não duplica dados.

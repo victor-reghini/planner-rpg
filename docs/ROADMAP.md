@@ -3,11 +3,17 @@
 Um módulo por vez.
 
 - [x] **0. Protótipo:** tarefas, objetivos, missões, agenda (.ics e manual), áreas, XP, loja, importação via Claude.
+- [x] **0.2:** primeira versão dos módulos de treino, alimentação, corpo, biblioteca e finanças,
+  gráfico radar, hábitos ligados aos módulos e planos prontos.
 - [ ] **1. Publicação:** deploy no Netlify e service worker.
 - [ ] **2. Contas e dados:** Firebase Auth, API em Netlify Functions, Neon, migração do backup local.
 - [ ] **3. Agenda:** Google Agenda via OAuth, sincronização automática, escrever missões na agenda.
 - [ ] **4. Claude:** conector MCP com OAuth.
-- [ ] **5. Finanças:** categorias, contas fixas, orçamento por categoria, importação OFX/CSV.
-- [ ] **6. Estudos e profissional:** cursos, trilhas, timer de foco, marcos de carreira.
-- [ ] **7. Físico e lazer:** planos de treino, biblioteca (livros, jogos, séries).
-- [ ] **8. Gamificação:** chefes (objetivos grandes), missões semanais, itens e avatar, notificações.
+- [ ] **5. Finanças:** importação OFX/CSV e Open Finance, saldo por conta, relatórios por mês,
+  orçamento por categoria também no cartão, avisos de vencimento por notificação.
+- [ ] **6. Treino:** progressão de carga sugerida, planos de corrida por semanas, GPS ou importação
+  do Strava, biblioteca de exercícios com instruções.
+- [ ] **7. Alimentação:** base completa (TACO, Open Food Facts), código de barras, receitas e refeições salvas.
+- [ ] **8. Biblioteca:** busca por título/ISBN com capas, citações, séries e filmes.
+- [ ] **9. Estudos e profissional:** cursos, trilhas, timer de foco, marcos de carreira.
+- [ ] **10. Gamificação:** chefes (objetivos grandes), missões semanais, itens e avatar.

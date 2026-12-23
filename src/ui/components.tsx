@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { areaById, areaColor, AREAS } from '../domain/areas'
-import { formatDay } from '../domain/dates'
+import { addDays, formatDay } from '../domain/dates'
 import type { LoadLevel } from '../domain/engine'
 import type { AreaId } from '../domain/types'
 
@@ -143,3 +143,62 @@ export function DayBars({ title, points, color, format, limit, limitLabel }: {
     </figure>
   )
 }
+
+/** Evolução de uma medida no tempo. Toque num ponto para ler o valor. */
+export function LineChart({ title, points, format, color = 'var(--accent)' }: {
+  title: string
+  points: { date: string; value: number }[]
+  format: (v: number) => string
+  color?: string
+}) {
+  const [picked, setPicked] = useState<number | null>(null)
+  if (!points.length) return <p className="empty">Sem registros de {title.toLowerCase()} ainda.</p>
+  const i = picked !== null && picked < points.length ? picked : points.length - 1
+  const values = points.map((p) => p.value)
+  const lo = Math.min(...values), hi = Math.max(...values)
+  const pad = (hi - lo) * 0.15 || 1
+  const x = (k: number) => (points.length === 1 ? 160 : 8 + (k * 304) / (points.length - 1))
+  const y = (v: number) => 100 - ((v - lo + pad) / (hi - lo + pad * 2)) * 90
+  const day = (d: string) => formatDay(d, { day: 'numeric', month: 'short' })
+  return (
+    <figure className="chart">
+      <figcaption>
+        <strong>{title}</strong>
+        <span className="readout">{day(points[i]!.date)}: {format(points[i]!.value)}</span>
+      </figcaption>
+      <svg viewBox="0 0 320 108" role="img" aria-label={points.map((p) => `${day(p.date)}: ${format(p.value)}`).join('; ')}>
+        {[10, 55, 100].map((g) => <line key={g} x1={0} x2={320} y1={g} y2={g} className="ring" />)}
+        <polyline points={points.map((p, k) => `${x(k)},${y(p.value)}`).join(' ')} fill="none" stroke={color} strokeWidth={2} />
+        {points.map((p, k) => (
+          <g key={p.date} onPointerEnter={() => setPicked(k)} onClick={() => setPicked(k)}>
+            <circle cx={x(k)} cy={y(p.value)} r={k === i ? 6 : 4} fill={color} stroke="var(--surface)" strokeWidth={2} />
+            <circle cx={x(k)} cy={y(p.value)} r={14} fill="transparent" />
+          </g>
+        ))}
+      </svg>
+      <div className="between meta"><span>{day(points[0]!.date)}</span><span>{day(points[points.length - 1]!.date)}</span></div>
+    </figure>
+  )
+}
+
+export const PageHead = ({ title, children }: { title: string; children?: ReactNode }) => (
+  <>
+    <a className="back" href="#vida">‹ Vida</a>
+    <div className="title-row">
+      <h1>{title}</h1>
+      <div className="row">{children}</div>
+    </div>
+  </>
+)
+
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="segmented">
+      {options.map(([id, label]) => (
+        <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{label}</button>
+      ))}
+    </div>
+  )
+}
+
+export const last7 = (today: string) => Array.from({ length: 7 }, (_, i) => addDays(today, i - 6))

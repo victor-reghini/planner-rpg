@@ -1,4 +1,4 @@
-export type AreaId = 'estudos' | 'profissional' | 'financas' | 'fisico' | 'lazer'
+export type AreaId = 'estudos' | 'profissional' | 'financas' | 'fisico' | 'lazer' | 'saude'
 export type Difficulty = 'facil' | 'media' | 'dificil'
 export type Period = 'manha' | 'tarde' | 'noite' | 'qualquer'
 
@@ -21,7 +21,19 @@ export interface Task {
   /** 'HH:MM' quando a tarefa tem horário marcado */
   fixedTime?: string
   createdAt: string
+  /** hábito medido por um módulo: conclui sozinho quando a meta é batida */
+  link?: HabitLink
 }
+
+export type HabitKind = 'agua' | 'treino' | 'leitura' | 'refeicoes' | 'proteina' | 'sono' | 'gastos' | 'medidas'
+
+export interface HabitLink {
+  kind: HabitKind
+  target: number
+  modality?: Modality
+}
+
+export type GoalMetric = 'tarefas' | 'manual' | 'peso' | 'gordura' | 'cintura' | 'treinos' | 'km' | 'livros'
 
 export interface Goal {
   id: string
@@ -31,6 +43,10 @@ export interface Goal {
   unit: string
   deadline: string
   createdAt: string
+  /** como medir; ausente em dados antigos, que usam countsTasks */
+  metric?: GoalMetric
+  /** valor inicial, para metas de corpo (peso, gordura, cintura) */
+  start?: number
   /** true: o progresso conta as missões concluídas das tarefas vinculadas */
   countsTasks: boolean
   /** usado quando countsTasks é false (ex.: R$ guardados) */
@@ -58,6 +74,8 @@ export interface Completion {
   minutes: number
   xp: number
   coins: number
+  /** criada por um módulo; some se o registro for apagado */
+  auto?: boolean
 }
 
 export interface Metric {
@@ -66,6 +84,7 @@ export interface Metric {
   steps?: number
   workoutMinutes?: number
   screenMinutes?: number
+  waterMl?: number
 }
 
 export interface Transaction {
@@ -96,6 +115,168 @@ export interface Settings {
   sleep: string
   monthlyBudget: number
   screenLimitMinutes: number
+  monthlyIncome: number
+  monthlySavings: number
+  emergencyReserve: number
+  heightCm: number
+  birthYear: number
+  sex: 'f' | 'm'
+  activity: 1.2 | 1.375 | 1.55 | 1.725
+  objective: 'perder' | 'manter' | 'ganhar'
+  waterTargetMl: number
+}
+
+export type Modality =
+  | 'musculacao' | 'corrida' | 'caminhada' | 'ciclismo' | 'natacao'
+  | 'funcional' | 'yoga' | 'mobilidade' | 'luta' | 'esporte' | 'danca'
+
+export interface SetEntry {
+  reps: number
+  load: number
+  done?: boolean
+}
+
+export interface Exercise {
+  name: string
+  sets: SetEntry[]
+}
+
+export interface Workout {
+  id: string
+  date: string
+  modality: Modality
+  title: string
+  minutes: number
+  distanceKm?: number
+  exercises?: Exercise[]
+  notes?: string
+}
+
+export interface Routine {
+  id: string
+  name: string
+  modality: Modality
+  notes?: string
+  exercises: { name: string; sets: number; reps: number; load: number }[]
+}
+
+export interface Session extends Workout {
+  startedAt: number
+}
+
+export interface Food {
+  id: string
+  name: string
+  /** valores por 100 g */
+  kcal: number
+  protein: number
+  carbs: number
+  fat: number
+}
+
+export type MealKind = 'cafe' | 'almoco' | 'lanche' | 'jantar'
+
+export interface MealEntry {
+  id: string
+  date: string
+  meal: MealKind
+  name: string
+  grams: number
+  kcal: number
+  protein: number
+  carbs: number
+  fat: number
+}
+
+export interface Body {
+  date: string
+  weight?: number
+  bodyFat?: number
+  neck?: number
+  chest?: number
+  waist?: number
+  hip?: number
+  arm?: number
+  thigh?: number
+}
+
+export type BookStatus = 'quero' | 'lendo' | 'lido' | 'abandonado'
+
+export interface Book {
+  id: string
+  title: string
+  author: string
+  pages: number
+  page: number
+  status: BookStatus
+  rating?: number
+  review?: string
+  startedAt?: string
+  finishedAt?: string
+}
+
+export interface ReadingSession {
+  id: string
+  bookId: string
+  date: string
+  pages: number
+  minutes: number
+}
+
+export interface Subscription {
+  id: string
+  name: string
+  amount: number
+  cycle: 'mensal' | 'anual'
+  day: number
+  /** 1-12, só para anuais */
+  month?: number
+  category: string
+  active: boolean
+}
+
+export interface Bill {
+  id: string
+  name: string
+  amount: number
+  day: number
+  category: string
+  /** 'AAAA-MM' quando é uma conta de um mês só */
+  only?: string
+}
+
+export interface Card {
+  id: string
+  name: string
+  limit: number
+  closingDay: number
+  dueDay: number
+}
+
+export interface CardPurchase {
+  id: string
+  cardId: string
+  date: string
+  amount: number
+  installments: number
+  description: string
+  category: string
+}
+
+/** liga um pagamento ao lançamento que ele criou */
+export interface Payment {
+  key: string
+  txId: string
+}
+
+export interface Wish {
+  id: string
+  title: string
+  price: number
+  installments: number
+  necessity: number
+  category: string
+  createdAt: string
 }
 
 export interface AppData {
@@ -110,4 +291,19 @@ export interface AppData {
   transactions: Transaction[]
   rewards: Reward[]
   purchases: Purchase[]
+  workouts: Workout[]
+  routines: Routine[]
+  session: Session | null
+  foods: Food[]
+  meals: MealEntry[]
+  body: Body[]
+  books: Book[]
+  readings: ReadingSession[]
+  subscriptions: Subscription[]
+  bills: Bill[]
+  cards: Card[]
+  cardPurchases: CardPurchase[]
+  payments: Payment[]
+  wishes: Wish[]
+  categoryBudgets: Record<string, number>
 }

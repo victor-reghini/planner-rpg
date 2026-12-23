@@ -3,6 +3,8 @@
 Planner, habit tracker e life tracker gamificado. Suas tarefas e objetivos viram missões diárias,
 ajustadas à sua agenda.
 
+Módulos: treino, alimentação, corpo, biblioteca e finanças. Hábitos ligados a eles se concluem sozinhos.
+
 ## Rodar
 
 ```bash

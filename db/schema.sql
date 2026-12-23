@@ -8,11 +8,21 @@ create table users (
   sleep        time not null default '23:00',
   monthly_budget_cents integer not null default 300000,
   screen_limit_minutes integer not null default 180,
+  monthly_income_cents bigint not null default 0,
+  monthly_savings_cents bigint not null default 0,
+  emergency_reserve_cents bigint not null default 0,
+  height_cm    smallint,
+  birth_year   smallint,
+  sex          text check (sex in ('f', 'm')),
+  activity     numeric(4,3) not null default 1.375,
+  objective    text not null default 'manter' check (objective in ('perder', 'manter', 'ganhar')),
+  water_target_ml integer not null default 2000,
+  category_budgets jsonb not null default '{}',
   timezone     text not null default 'America/Sao_Paulo',
   created_at   timestamptz not null default now()
 );
 
-create type area as enum ('estudos', 'profissional', 'financas', 'fisico', 'lazer');
+create type area as enum ('estudos', 'profissional', 'financas', 'fisico', 'lazer', 'saude');
 create type difficulty as enum ('facil', 'media', 'dificil');
 create type period as enum ('manha', 'tarde', 'noite', 'qualquer');
 
@@ -25,6 +35,8 @@ create table goals (
   unit         text not null,
   deadline     date not null,
   counts_tasks boolean not null default true,
+  metric       text check (metric in ('tarefas', 'manual', 'peso', 'gordura', 'cintura', 'treinos', 'km', 'livros')),
+  start_value  numeric,
   current      numeric not null default 0,
   created_at   date not null default current_date,
   unique (user_id, id)
@@ -42,6 +54,7 @@ create table tasks (
   recurrence   jsonb not null,
   period       period not null default 'qualquer',
   fixed_time   time,
+  link         jsonb,                       -- hábito medido por um módulo
   created_at   date not null default current_date,
   archived_at  timestamptz,
   -- o objetivo precisa ser do mesmo usuário
@@ -59,6 +72,7 @@ create table completions (
   minutes      integer not null,
   xp           integer not null,
   coins        integer not null,
+  auto         boolean not null default false,
   unique (user_id, task_id, date)
 );
 create index on completions (user_id, date);
@@ -83,6 +97,7 @@ create table metrics (
   steps            integer,
   workout_minutes  integer,
   screen_minutes   integer,
+  water_ml         integer,
   primary key (user_id, date)
 );
 
@@ -109,4 +124,153 @@ create table purchases (
   title        text not null,
   cost         integer not null,
   date         date not null
+);
+
+-- Módulos
+
+create table workouts (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  date date not null,
+  modality text not null,
+  title text not null,
+  minutes integer not null,
+  distance_km numeric,
+  exercises jsonb,
+  notes text
+);
+
+create table routines (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  name text not null,
+  modality text not null,
+  notes text,
+  exercises jsonb not null
+);
+
+create table sessions (
+  user_id      text not null references users(id) on delete cascade,
+  data jsonb not null,
+  primary key (user_id)
+);
+
+create table foods (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  name text not null,
+  kcal numeric not null,
+  protein numeric not null,
+  carbs numeric not null,
+  fat numeric not null
+);
+
+create table meals (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  date date not null,
+  meal text not null,
+  name text not null,
+  grams numeric not null,
+  kcal numeric not null,
+  protein numeric not null,
+  carbs numeric not null,
+  fat numeric not null
+);
+
+create table body_measures (
+  user_id      text not null references users(id) on delete cascade,
+  date date not null,
+  weight numeric,
+  body_fat numeric,
+  neck numeric,
+  chest numeric,
+  waist numeric,
+  hip numeric,
+  arm numeric,
+  thigh numeric,
+  primary key (user_id, date)
+);
+
+create table books (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  title text not null,
+  author text not null default '',
+  pages integer not null check (pages > 0),
+  page integer not null default 0,
+  status text not null,
+  rating smallint check (rating between 1 and 5),
+  review text,
+  started_at date,
+  finished_at date
+);
+
+create table readings (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  book_id text not null references books(id) on delete cascade,
+  date date not null,
+  pages integer not null,
+  minutes integer not null
+);
+
+create table subscriptions (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  name text not null,
+  amount_cents bigint not null,
+  cycle text not null,
+  day smallint not null,
+  month smallint,
+  category text not null,
+  active boolean not null default true
+);
+
+create table bills (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  name text not null,
+  amount_cents bigint not null,
+  day smallint not null,
+  category text not null,
+  only_month text
+);
+
+create table cards (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  name text not null,
+  limit_cents bigint not null,
+  closing_day smallint not null,
+  due_day smallint not null
+);
+
+create table card_purchases (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  card_id text not null references cards(id) on delete cascade,
+  date date not null,
+  amount_cents bigint not null,
+  installments smallint not null,
+  description text not null,
+  category text not null
+);
+
+create table payments (
+  user_id      text not null references users(id) on delete cascade,
+  key text not null,
+  tx_id text not null references transactions(id) on delete cascade,
+  primary key (user_id, key)
+);
+
+create table wishes (
+  id           text primary key,
+  user_id      text not null references users(id) on delete cascade,
+  title text not null,
+  price_cents bigint not null,
+  installments smallint not null,
+  necessity smallint not null check (necessity between 1 and 5),
+  category text not null,
+  created_at date not null
 );

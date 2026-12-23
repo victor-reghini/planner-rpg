@@ -1,6 +1,8 @@
 // Motor de missões: transforma tarefas, objetivos, agenda e histórico no plano de um dia.
 // É uma função pura: o mesmo estado gera sempre o mesmo plano.
 import { addDays, diffDays, toHHMM, toMinutes, weekStart, weekday } from './dates'
+import { goalRatio, goalValue } from './goals'
+import { isPassive } from './habits'
 import type { AppData, CalEvent, Completion, Goal, Task } from './types'
 
 export type LoadLevel = 'leve' | 'normal' | 'corrido'
@@ -36,6 +38,8 @@ export interface DayPlan {
   events: CalEvent[]
   missions: Mission[]
   deferred: Deferred[]
+  /** hábitos do dia: não ocupam horário nem entram no limite */
+  habits: { task: Task; done: boolean }[]
 }
 
 type Interval = [number, number]
@@ -71,17 +75,11 @@ export function loadLevel(busyMinutes: number): LoadLevel {
 
 const lowerLoad: Record<LoadLevel, LoadLevel> = { leve: 'normal', normal: 'corrido', corrido: 'corrido' }
 
-export function goalProgress(goal: Goal, tasks: Task[], completions: Completion[]): number {
-  if (!goal.countsTasks) return goal.current
-  const ids = new Set(tasks.filter((t) => t.goalId === goal.id).map((t) => t.id))
-  return completions.filter((c) => ids.has(c.taskId)).length
-}
-
 /** 0..1: quanto o objetivo está atrasado em relação ao ritmo esperado */
-export function goalLag(goal: Goal, tasks: Task[], completions: Completion[], date: string): number {
+export function goalLag(goal: Goal, data: AppData, completions: Completion[], date: string): number {
   const total = Math.max(1, diffDays(goal.createdAt, goal.deadline))
   const expected = Math.min(1, Math.max(0, diffDays(goal.createdAt, date) / total))
-  const actual = Math.min(1, goalProgress(goal, tasks, completions) / Math.max(1, goal.target))
+  const actual = goalRatio(goal, goalValue(goal, data, completions, date))
   return Math.max(0, expected - actual)
 }
 
@@ -129,7 +127,7 @@ function candidate(data: AppData, task: Task, date: string, history: Completion[
 
   const goal = data.goals.find((g) => g.id === task.goalId)
   if (goal) {
-    const lag = goalLag(goal, data.tasks, history, date)
+    const lag = goalLag(goal, data, history, date)
     score += 4 + lag * 30
     if (lag > 0.1) reason = `Objetivo atrasado: ${goal.title}`
   }
@@ -174,6 +172,9 @@ export function planDay(data: AppData, date: string, completions: Completion[] =
   const candidates = data.tasks
     .map((t) => candidate(data, t, date, history))
     .filter((c): c is Candidate => c !== null)
+  const habits = candidates.filter((c) => isPassive(c.task)).map(({ task }) => ({ task, done: doneToday.has(task.id) }))
+  const scheduled = candidates
+    .filter((c) => !isPassive(c.task))
     .sort((a, b) => b.score - a.score || a.task.id.localeCompare(b.task.id))
 
   const missions: Mission[] = []
@@ -181,7 +182,7 @@ export function planDay(data: AppData, date: string, completions: Completion[] =
   let occupied = busy
   let used = 0
 
-  for (const { task, reason } of candidates) {
+  for (const { task, reason } of scheduled) {
     const done = doneToday.has(task.id)
     // num dia leve, a primeira missão entra mesmo sendo mais longa que o limite
     const tooLong = used + task.minutes > budget.maxMinutes && !(load === 'leve' && used === 0)
@@ -227,7 +228,7 @@ export function planDay(data: AppData, date: string, completions: Completion[] =
   const pending = deferred.filter((d) => !doneToday.has(d.task.id))
 
   missions.sort((a, b) => (a.start || '99').localeCompare(b.start || '99'))
-  return { date, load, busyMinutes, shortSleep, events, missions, deferred: pending }
+  return { date, load, busyMinutes, shortSleep, events, missions, deferred: pending, habits }
 }
 
 /** Projeta os próximos dias supondo que as missões de cada um serão cumpridas. */

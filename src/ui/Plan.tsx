@@ -1,8 +1,13 @@
 import { useState } from 'react'
 import { AREAS } from '../domain/areas'
 import { addDays, diffDays, formatDay, formatDuration } from '../domain/dates'
-import { goalLag, goalProgress } from '../domain/engine'
-import type { AreaId, Difficulty, Goal, Period, Recurrence, Task } from '../domain/types'
+import { goalLag } from '../domain/engine'
+import { bodyKey, GOAL_METRICS, goalRatio, goalValue, isBodyMetric, metricOf } from '../domain/goals'
+import { HABITS, isPassive } from '../domain/habits'
+import { latest } from '../domain/nutrition'
+import { applyPlan, PLANS } from '../domain/plans'
+import { MODALITIES } from '../domain/training'
+import type { AreaId, Difficulty, Goal, GoalMetric, HabitKind, Modality, Period, Recurrence, Task } from '../domain/types'
 import { makeId, type Store } from '../store/useStore'
 import { AreaSelect, AreaTag, ConfirmButton, Field, Meter, Sheet } from './components'
 
@@ -17,7 +22,7 @@ export const describeRecurrence = (r: Recurrence): string => {
 }
 
 export function Plan({ store }: { store: Store }) {
-  const [view, setView] = useState<'tarefas' | 'objetivos'>('tarefas')
+  const [view, setView] = useState<'tarefas' | 'objetivos' | 'planos'>('tarefas')
   const [task, setTask] = useState<Task | 'new' | null>(null)
   const [goal, setGoal] = useState<Goal | 'new' | null>(null)
   const { data, today, update } = store
@@ -26,13 +31,16 @@ export function Plan({ store }: { store: Store }) {
     <>
       <div className="title-row">
         <h1>Plano</h1>
-        <button className="btn" onClick={() => (view === 'tarefas' ? setTask('new') : setGoal('new'))}>
-          {view === 'tarefas' ? 'Nova tarefa' : 'Novo objetivo'}
-        </button>
+        {view !== 'planos' && (
+          <button className="btn" onClick={() => (view === 'tarefas' ? setTask('new') : setGoal('new'))}>
+            {view === 'tarefas' ? 'Nova tarefa' : 'Novo objetivo'}
+          </button>
+        )}
       </div>
       <div className="segmented">
         <button aria-pressed={view === 'tarefas'} onClick={() => setView('tarefas')}>Tarefas e hábitos</button>
         <button aria-pressed={view === 'objetivos'} onClick={() => setView('objetivos')}>Objetivos</button>
+        <button aria-pressed={view === 'planos'} onClick={() => setView('planos')}>Planos</button>
       </div>
 
       {view === 'tarefas' &&
@@ -50,7 +58,8 @@ export function Plan({ store }: { store: Store }) {
                       <button className="row-button" onClick={() => setTask(t)}>
                         <strong>{t.title}</strong>
                         <span className="meta">
-                          {describeRecurrence(t.recurrence)} · {formatDuration(t.minutes)}
+                          {describeRecurrence(t.recurrence)} · {isPassive(t) ? 'ao longo do dia' : formatDuration(t.minutes)}
+                          {t.link && ` · ligada: ${HABITS[t.link.kind].name.toLowerCase()}`}
                           {t.fixedTime && ` · às ${t.fixedTime}`}
                           {t.recurrence.kind === 'unica' && data.completions.some((c) => c.taskId === t.id) && ' · feita'}
                         </span>
@@ -71,18 +80,20 @@ export function Plan({ store }: { store: Store }) {
         ) : (
           <ul className="list cards">
             {data.goals.map((g) => {
-              const progress = goalProgress(g, data.tasks, data.completions)
-              const late = goalLag(g, data.tasks, data.completions, today) > 0.1
+              const progress = goalValue(g, data)
+              const ratio = goalRatio(g, progress)
+              const body = isBodyMetric(metricOf(g))
+              const late = goalLag(g, data, data.completions, today) > 0.1
               const left = diffDays(today, g.deadline)
               return (
                 <li key={g.id}>
                   <button className="row-button" onClick={() => setGoal(g)}>
                     <AreaTag id={g.area} />
                     <strong>{g.title}</strong>
-                    <Meter value={progress} max={g.target} label={g.title} />
+                    <Meter value={ratio * 100} max={100} label={g.title} />
                     <span className="meta">
-                      {progress.toLocaleString('pt-BR')} de {g.target.toLocaleString('pt-BR')} {g.unit} ·{' '}
-                      {progress >= g.target ? '★ Concluído' : left < 0 ? '⚠ Prazo encerrado' : late ? `⚠ Atrasado, faltam ${left} dias` : `No ritmo, faltam ${left} dias`}
+                      {body ? `${progress.toLocaleString('pt-BR')} ${g.unit}, meta ${g.target.toLocaleString('pt-BR')} ${g.unit}` : `${progress.toLocaleString('pt-BR')} de ${g.target.toLocaleString('pt-BR')} ${g.unit}`} ·{' '}
+                      {ratio >= 1 ? '★ Concluído' : left < 0 ? '⚠ Prazo encerrado' : late ? `⚠ Atrasado, faltam ${left} dias` : `No ritmo, faltam ${left} dias`}
                     </span>
                   </button>
                 </li>
@@ -90,6 +101,25 @@ export function Plan({ store }: { store: Store }) {
             })}
           </ul>
         ))}
+
+      {view === 'planos' && (
+        <ul className="list cards">
+          {PLANS.map((plan) => {
+            const preview = plan.build(data, today)
+            const titles = new Set(data.tasks.map((t) => t.title.toLowerCase()))
+            const added = preview.tasks.every((t) => titles.has(t.title.toLowerCase()))
+            return (
+              <li key={plan.id}>
+                <strong>{plan.name}</strong>
+                <span>{plan.description}</span>
+                <span className="meta">Cria: {preview.tasks.map((t) => t.title).join(', ')}{preview.goal ? `. Objetivo: ${preview.goal.title}` : ''}</span>
+                {plan.id === 'emagrecer' && !preview.goal && <span className="meta">Registre seu peso em Corpo antes para criar o objetivo.</span>}
+                <button className="btn" disabled={added} onClick={() => update((d) => applyPlan(d, plan, today, makeId))}>{added ? 'Já no seu plano' : 'Adotar plano'}</button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
 
       {task && <TaskSheet store={store} task={task === 'new' ? null : task} onClose={() => setTask(null)} />}
       {goal && <GoalSheet store={store} goal={goal === 'new' ? null : goal} onClose={() => setGoal(null)} />}
@@ -101,6 +131,7 @@ function TaskSheet({ store, task, onClose }: { store: Store; task: Task | null; 
   const { data, today, update } = store
   const rec = task?.recurrence
   const [kind, setKind] = useState<Recurrence['kind']>(rec?.kind ?? 'diaria')
+  const [habit, setHabit] = useState<HabitKind | ''>(task?.link?.kind ?? '')
 
   const save = (f: FormData) => {
     const text = (k: string) => String(f.get(k) ?? '').trim()
@@ -122,6 +153,9 @@ function TaskSheet({ store, task, onClose }: { store: Store; task: Task | null; 
       period: text('period') as Period,
       fixedTime: text('fixedTime') || undefined,
       recurrence,
+      link: habit
+        ? { kind: habit, target: Number(f.get('habitTarget')), modality: habit === 'treino' ? (text('habitModality') as Modality) || undefined : undefined }
+        : undefined,
     }
     update((d) => ({ ...d, tasks: task ? d.tasks.map((t) => (t.id === task.id ? next : t)) : [...d.tasks, next] }))
   }
@@ -158,6 +192,27 @@ function TaskSheet({ store, task, onClose }: { store: Store; task: Task | null; 
           </Field>
         )}
       </div>
+      <Field label="Ligar a um módulo (conclui sozinha)" htmlFor="habit">
+        <select id="habit" value={habit} onChange={(e) => setHabit(e.target.value as HabitKind | '')}>
+          <option value="">Não ligar</option>
+          {Object.entries(HABITS).map(([id, h]) => <option key={id} value={id}>{h.name}</option>)}
+        </select>
+      </Field>
+      {habit && (
+        <div className="grid-2">
+          <Field label={`Meta do dia (${HABITS[habit].unit})`} htmlFor="habitTarget">
+            <input key={habit} id="habitTarget" name="habitTarget" type="number" min={1} step="any" required defaultValue={task?.link?.kind === habit ? task.link.target : HABITS[habit].target} />
+          </Field>
+          {habit === 'treino' && (
+            <Field label="Modalidade" htmlFor="habitModality">
+              <select id="habitModality" name="habitModality" defaultValue={task?.link?.modality ?? ''}>
+                <option value="">Qualquer</option>
+                {Object.entries(MODALITIES).map(([id, m]) => <option key={id} value={id}>{m.name}</option>)}
+              </select>
+            </Field>
+          )}
+        </div>
+      )}
       {kind === 'dias' && (
         <fieldset className="weekdays">
           <legend>Em quais dias</legend>
@@ -204,8 +259,8 @@ function TaskSheet({ store, task, onClose }: { store: Store; task: Task | null; 
 }
 
 function GoalSheet({ store, goal, onClose }: { store: Store; goal: Goal | null; onClose: () => void }) {
-  const { today, update } = store
-  const [countsTasks, setCounts] = useState(goal?.countsTasks ?? true)
+  const { data, today, update } = store
+  const [metric, setMetric] = useState<GoalMetric>(goal ? metricOf(goal) : 'tarefas')
 
   const save = (f: FormData) => {
     const text = (k: string) => String(f.get(k) ?? '').trim()
@@ -215,10 +270,12 @@ function GoalSheet({ store, goal, onClose }: { store: Store; goal: Goal | null; 
       title: text('title'),
       area: text('area') as AreaId,
       target: Number(f.get('target')),
-      unit: text('unit') || (countsTasks ? 'missões' : ''),
+      unit: text('unit') || GOAL_METRICS[metric].unit,
       deadline: text('deadline'),
-      countsTasks,
-      current: countsTasks ? 0 : Number(f.get('current')),
+      metric,
+      start: isBodyMetric(metric) ? (goal?.metric === metric ? goal.start : latest(data.body, bodyKey(metric))) : undefined,
+      countsTasks: metric === 'tarefas',
+      current: metric === 'manual' ? Number(f.get('current')) : 0,
     }
     update((d) => ({ ...d, goals: goal ? d.goals.map((g) => (g.id === goal.id ? next : g)) : [...d.goals, next] }))
   }
@@ -229,9 +286,8 @@ function GoalSheet({ store, goal, onClose }: { store: Store; goal: Goal | null; 
         <input id="title" name="title" required pattern=".*\S.*" defaultValue={goal?.title} autoFocus />
       </Field>
       <Field label="Como medir" htmlFor="measure">
-        <select id="measure" value={countsTasks ? 'tarefas' : 'manual'} onChange={(e) => setCounts(e.target.value === 'tarefas')}>
-          <option value="tarefas">Contar missões das tarefas vinculadas</option>
-          <option value="manual">Eu atualizo o valor (ex.: R$, páginas)</option>
+        <select id="measure" value={metric} onChange={(e) => setMetric(e.target.value as GoalMetric)}>
+          {Object.entries(GOAL_METRICS).map(([id, m]) => <option key={id} value={id}>{m.name}</option>)}
         </select>
       </Field>
       <div className="grid-2">
@@ -240,17 +296,18 @@ function GoalSheet({ store, goal, onClose }: { store: Store; goal: Goal | null; 
           <input id="target" name="target" type="number" min={1} step="any" required defaultValue={goal?.target ?? 20} />
         </Field>
         <Field label="Unidade" htmlFor="unit">
-          <input id="unit" name="unit" defaultValue={goal?.unit} placeholder={countsTasks ? 'missões' : 'R$'} />
+          <input key={metric} id="unit" name="unit" defaultValue={goal && metricOf(goal) === metric ? goal.unit : GOAL_METRICS[metric].unit} placeholder="R$" />
         </Field>
         <Field label="Prazo" htmlFor="deadline">
           <input id="deadline" name="deadline" type="date" required defaultValue={goal?.deadline ?? addDays(today, 30)} />
         </Field>
-        {!countsTasks && (
+        {metric === 'manual' && (
           <Field label="Valor atual" htmlFor="current">
             <input id="current" name="current" type="number" min={0} step="any" required defaultValue={goal?.current ?? 0} />
           </Field>
         )}
       </div>
+      {isBodyMetric(metric) && !latest(data.body, bodyKey(metric)) && <p className="warn-text">Registre uma medição em Corpo para acompanhar este objetivo.</p>}
       {goal && (
         <ConfirmButton
           confirm="Excluir objetivo?"

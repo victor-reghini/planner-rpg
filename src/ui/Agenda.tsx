@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from 'react'
 import { addDays, formatDay, formatDuration, weekday } from '../domain/dates'
 import { planAhead } from '../domain/engine'
+import { commitments, money } from '../domain/finance'
 import { parseIcs } from '../domain/ics'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, LoadChip, Meter, Sheet } from './components'
@@ -77,6 +78,9 @@ export function Agenda({ store }: { store: Store }) {
                       Excluir
                     </ConfirmButton>
                   </li>
+                ))}
+                {commitments(data, p.date.slice(0, 7)).filter((c) => c.due === p.date && !c.paid).map((c) => (
+                  <li key={c.key} className="warn-text"><span>Vence: {c.name}, {money(c.amount)}</span></li>
                 ))}
                 {p.missions.map((m) => (
                   <li key={m.task.id} className="planned">

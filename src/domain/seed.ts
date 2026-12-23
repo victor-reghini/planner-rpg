@@ -1,6 +1,10 @@
 import { addDays, weekday } from './dates'
 import { REWARD_BY_DIFFICULTY } from './game'
-import type { AppData, Completion, Task } from './types'
+import { addMonths, commitments } from './finance'
+import { syncHabits } from './habits'
+import { FOODS, portion } from './nutrition'
+import { exerciseFromRoutine, ROUTINE_TEMPLATES } from './training'
+import type { AppData, Completion, MealKind, Task, Workout } from './types'
 
 const rewards = [
   { id: 'r1', title: '1 episódio de série', cost: 30 },
@@ -12,7 +16,11 @@ export function emptyData(): AppData {
   return {
     version: 1,
     isDemo: false,
-    settings: { name: 'Herói', wake: '07:00', sleep: '23:00', monthlyBudget: 3000, screenLimitMinutes: 180 },
+    settings: {
+      name: 'Herói', wake: '07:00', sleep: '23:00', monthlyBudget: 3000, screenLimitMinutes: 180,
+      monthlyIncome: 0, monthlySavings: 0, emergencyReserve: 0,
+      heightCm: 0, birthYear: 0, sex: 'm', activity: 1.375, objective: 'manter', waterTargetMl: 2000,
+    },
     tasks: [],
     goals: [],
     events: [],
@@ -21,6 +29,21 @@ export function emptyData(): AppData {
     transactions: [],
     rewards,
     purchases: [],
+    workouts: [],
+    routines: ROUTINE_TEMPLATES,
+    session: null,
+    foods: [],
+    meals: [],
+    body: [],
+    books: [],
+    readings: [],
+    subscriptions: [],
+    bills: [],
+    cards: [],
+    cardPurchases: [],
+    payments: [],
+    wishes: [],
+    categoryBudgets: {},
   }
 }
 
@@ -35,11 +58,13 @@ export function demoData(today: string): AppData {
   })
   const tasks: Task[] = [
     task({ id: 't1', title: 'Estudar TypeScript', area: 'estudos', goalId: 'g1', minutes: 45, difficulty: 'media', priority: 3, period: 'noite', recurrence: { kind: 'semanal', times: 5 } }),
-    task({ id: 't2', title: 'Treino de força', area: 'fisico', goalId: 'g2', minutes: 60, difficulty: 'dificil', period: 'manha', recurrence: { kind: 'dias', weekdays: [1, 3, 5] } }),
-    task({ id: 't3', title: 'Caminhada', area: 'fisico', minutes: 30, difficulty: 'facil', period: 'tarde', recurrence: { kind: 'semanal', times: 3 } }),
-    task({ id: 't4', title: 'Registrar gastos do dia', area: 'financas', minutes: 10, difficulty: 'facil', period: 'noite', recurrence: { kind: 'diaria' } }),
+    task({ id: 't2', title: 'Treino de força', area: 'fisico', goalId: 'g2', link: { kind: 'treino', target: 30, modality: 'musculacao' }, minutes: 60, difficulty: 'dificil', period: 'manha', recurrence: { kind: 'dias', weekdays: [1, 3, 5] } }),
+    task({ id: 't3', title: 'Caminhada', area: 'fisico', link: { kind: 'treino', target: 20, modality: 'caminhada' }, minutes: 30, difficulty: 'facil', period: 'tarde', recurrence: { kind: 'semanal', times: 3 } }),
+    task({ id: 't4', title: 'Registrar gastos do dia', area: 'financas', link: { kind: 'gastos', target: 1 }, minutes: 10, difficulty: 'facil', period: 'noite', recurrence: { kind: 'diaria' } }),
     task({ id: 't5', title: 'Atualizar portfólio', area: 'profissional', minutes: 60, difficulty: 'dificil', recurrence: { kind: 'unica', due: addDays(today, 3) } }),
-    task({ id: 't6', title: 'Ler 20 páginas', area: 'lazer', minutes: 30, difficulty: 'facil', period: 'noite', recurrence: { kind: 'diaria' } }),
+    task({ id: 't6', title: 'Ler 20 minutos', area: 'lazer', link: { kind: 'leitura', target: 20 }, minutes: 30, difficulty: 'facil', period: 'noite', recurrence: { kind: 'diaria' } }),
+    task({ id: 't8', title: 'Beber 2 L de água', area: 'saude', minutes: 5, difficulty: 'facil', recurrence: { kind: 'diaria' }, link: { kind: 'agua', target: 2000 } }),
+    task({ id: 't9', title: 'Comer 130 g de proteína', area: 'saude', minutes: 5, difficulty: 'media', recurrence: { kind: 'diaria' }, link: { kind: 'proteina', target: 130 } }),
     task({ id: 't7', title: 'Planejar a semana', area: 'profissional', minutes: 20, difficulty: 'facil', period: 'manha', recurrence: { kind: 'dias', weekdays: [1] } }),
   ]
 
@@ -52,7 +77,9 @@ export function demoData(today: string): AppData {
         (t.id === 't6' && i % 3 !== 0) ||
         (t.id === 't1' && i % 2 === 0) ||
         (t.id === 't2' && [1, 3, 5].includes(weekday(date))) ||
-        (t.id === 't3' && i % 5 === 0)
+        (t.id === 't3' && i % 5 === 0) ||
+        (t.id === 't8' && i % 3 !== 1) ||
+        (t.id === 't9' && i % 4 === 2)
       if (due)
         completions.push({ id: `c-${date}-${t.id}`, taskId: t.id, title: t.title, area: t.area, date, minutes: t.minutes, ...REWARD_BY_DIFFICULTY[t.difficulty] })
     }
@@ -64,11 +91,72 @@ export function demoData(today: string): AppData {
     steps: [6200, 9100, 4300, 7800, 10400, 5600, 3100][i],
     workoutMinutes: [60, 0, 55, 30, 62, 0, 0][i],
     screenMinutes: [245, 190, 310, 220, 175, 260, 140][i],
+    waterMl: [2100, 1500, 2300, 1800, 2000, 2500, 750][i],
   }))
 
-  return {
+  const month = today.slice(0, 7)
+  const routines = emptyData().routines
+  const loads = [[40, 16, 0, 25, 20], [45, 40, 45, 20, 10], [60, 120, 35, 14, 8]]
+  const workouts: Workout[] = []
+  for (let i = 12; i >= 1; i--) {
+    const date = addDays(today, -i)
+    const n = [1, 3, 5].indexOf(weekday(date))
+    if (n >= 0) {
+      const r = routines[n]!
+      const exercises = r.exercises.map((e, j) => exerciseFromRoutine([], { ...e, load: loads[n]![j]! }))
+      workouts.push({ id: `w-${date}`, date, modality: 'musculacao', title: r.name, minutes: 55, exercises })
+    } else if (i % 3 === 0)
+      workouts.push({ id: `w-${date}`, date, modality: 'corrida', title: 'Corrida leve', minutes: 30 - (i % 2) * 2, distanceKm: 4.2 + (i % 4) * 0.3 })
+  }
+
+  const meal = (id: string, kind: MealKind, name: string, grams: number) => ({
+    id, date: today, meal: kind, ...portion(FOODS.find((f) => f.name === name)!, grams),
+  })
+
+  const data: AppData = {
     ...emptyData(),
+    settings: {
+      ...emptyData().settings,
+      monthlyIncome: 4500, monthlySavings: 500, emergencyReserve: 1800,
+      heightCm: 175, birthYear: 1995, sex: 'm', activity: 1.55, objective: 'perder',
+    },
     isDemo: true,
+    workouts,
+    meals: [
+      meal('m1', 'cafe', 'Ovo cozido', 100), meal('m2', 'cafe', 'Pão integral', 60), meal('m3', 'cafe', 'Banana', 90),
+      meal('m4', 'almoco', 'Arroz branco cozido', 150), meal('m5', 'almoco', 'Feijão carioca cozido', 120), meal('m6', 'almoco', 'Peito de frango grelhado', 160),
+    ],
+    body: [56, 42, 28, 14, 0].map((ago, i) => ({
+      date: addDays(today, -ago),
+      weight: [84.2, 83.1, 82.4, 81.9, 81.1][i],
+      bodyFat: [23.5, 22.8, 22.1, 21.7, 21.0][i],
+      waist: [93, 92, 90.5, 90, 89][i],
+      arm: [34, 34.2, 34.5, 34.6, 35][i],
+    })),
+    books: [
+      { id: 'b1', title: 'O Hobbit', author: 'J. R. R. Tolkien', pages: 336, page: 142, status: 'lendo', startedAt: addDays(today, -12) },
+      { id: 'b2', title: 'Dom Casmurro', author: 'Machado de Assis', pages: 256, page: 256, status: 'lido', rating: 5, review: 'A dúvida sobre Capitu continua boa na releitura.', finishedAt: addDays(today, -20) },
+      { id: 'b3', title: 'Código Limpo', author: 'Robert C. Martin', pages: 464, page: 0, status: 'quero' },
+    ],
+    readings: [1, 2, 4, 5, 7, 8].map((ago) => ({ id: `rd${ago}`, bookId: 'b1', date: addDays(today, -ago), pages: 16, minutes: 25 })),
+    subscriptions: [
+      { id: 's1', name: 'Streaming de vídeo', amount: 44.9, cycle: 'mensal', day: 12, category: 'lazer', active: true },
+      { id: 's2', name: 'Música', amount: 21.9, cycle: 'mensal', day: 5, category: 'lazer', active: true },
+      { id: 's3', name: 'Academia', amount: 109.9, cycle: 'mensal', day: 10, category: 'saúde', active: true },
+      { id: 's4', name: 'Domínio do site', amount: 60, cycle: 'anual', day: 20, month: 3, category: 'trabalho', active: true },
+    ],
+    bills: [
+      { id: 'bl1', name: 'Aluguel', amount: 1400, day: 5, category: 'moradia' },
+      { id: 'bl2', name: 'Energia', amount: 165, day: Number(addDays(today, 2).slice(8)), category: 'moradia' },
+      { id: 'bl3', name: 'Internet', amount: 99.9, day: 15, category: 'moradia' },
+    ],
+    cards: [{ id: 'cd1', name: 'principal', limit: 5000, closingDay: 28, dueDay: 8 }],
+    cardPurchases: [
+      { id: 'cp1', cardId: 'cd1', date: `${addMonths(month, -2)}-15`, amount: 1200, installments: 10, description: 'Celular', category: 'eletrônicos' },
+      { id: 'cp2', cardId: 'cd1', date: `${addMonths(month, -1)}-10`, amount: 240, installments: 3, description: 'Tênis de corrida', category: 'saúde' },
+    ],
+    wishes: [{ id: 'ws1', title: 'Fone com cancelamento de ruído', price: 900, installments: 3, necessity: 2, category: 'eletrônicos', createdAt: addDays(today, -4) }],
+    categoryBudgets: { 'alimentação': 600, lazer: 300, mercado: 900 },
     tasks,
     completions,
     metrics,
@@ -91,4 +179,11 @@ export function demoData(today: string): AppData {
       { id: 'x5', date: addDays(today, -6), amount: 4500, category: 'salário', description: 'Salário' },
     ],
   }
+  // contas já vencidas deste mês entram como pagas
+  for (const item of commitments(data, month).filter((c) => c.due < today)) {
+    const txId = `p-${item.id}`
+    data.payments.push({ key: item.key, txId })
+    data.transactions.push({ id: txId, date: item.due, amount: -item.amount, category: item.category, description: item.name })
+  }
+  return syncHabits(data, today)
 }

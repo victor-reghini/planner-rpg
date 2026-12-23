@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { areaColor, AREAS } from '../domain/areas'
+import { addDays } from '../domain/dates'
 import { achievements, areaXp, coinBalance, levelFor } from '../domain/game'
 import { demoData, emptyData } from '../domain/seed'
 import { parseBackup } from '../store/storage'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, Meter, Sheet } from './components'
+import { Radar } from './Radar'
 
 export function Hero({ store }: { store: Store }) {
   const { data, today, update } = store
@@ -12,6 +14,12 @@ export function Hero({ store }: { store: Store }) {
   const [backup, setBackup] = useState('')
   const [message, setMessage] = useState('')
   const coins = coinBalance(data)
+
+  const score = (area: (typeof AREAS)[number]['id'], until: string) => {
+    const l = levelFor(areaXp(data.completions.filter((c) => c.date <= until), area), 60, 30)
+    return l.level + l.into / l.needed
+  }
+  const axes = AREAS.map((a) => ({ label: a.attribute, value: score(a.id, today), before: score(a.id, addDays(today, -30)) }))
 
   const buy = (title: string, cost: number) =>
     update((d) => ({ ...d, purchases: [...d.purchases, { id: makeId(), title, cost, date: today }] }))
@@ -44,6 +52,7 @@ export function Hero({ store }: { store: Store }) {
   return (
     <>
       <h1>Herói</h1>
+      <Radar axes={axes} />
 
       <section className="panel">
         <h2>Atributos</h2>
@@ -96,8 +105,25 @@ export function Hero({ store }: { store: Store }) {
         <h2>Ajustes</h2>
         <div className="grid-2">
           <Field label="Seu nome" htmlFor="name"><input id="name" value={settings.name} onChange={(e) => setting('name', e.target.value)} /></Field>
-          <Field label="Orçamento mensal (R$)" htmlFor="budget">
-            <input id="budget" type="number" min={0} value={settings.monthlyBudget} onChange={(e) => setting('monthlyBudget', Number(e.target.value))} />
+          <Field label="Altura (cm)" htmlFor="height">
+            <input id="height" type="number" min={0} max={250} value={settings.heightCm || ''} onChange={(e) => setting('heightCm', Number(e.target.value))} />
+          </Field>
+          <Field label="Ano de nascimento" htmlFor="birth">
+            <input id="birth" type="number" min={1900} max={2100} value={settings.birthYear || ''} onChange={(e) => setting('birthYear', Number(e.target.value))} />
+          </Field>
+          <Field label="Sexo (para os cálculos)" htmlFor="sex">
+            <select id="sex" value={settings.sex} onChange={(e) => setting('sex', e.target.value)}><option value="m">Masculino</option><option value="f">Feminino</option></select>
+          </Field>
+          <Field label="Nível de atividade" htmlFor="activity">
+            <select id="activity" value={settings.activity} onChange={(e) => setting('activity', Number(e.target.value))}>
+              <option value={1.2}>Sedentário</option><option value={1.375}>Leve</option><option value={1.55}>Moderado</option><option value={1.725}>Intenso</option>
+            </select>
+          </Field>
+          <Field label="Objetivo do corpo" htmlFor="objective">
+            <select id="objective" value={settings.objective} onChange={(e) => setting('objective', e.target.value)}><option value="perder">Perder peso</option><option value="manter">Manter</option><option value="ganhar">Ganhar massa</option></select>
+          </Field>
+          <Field label="Meta de água (ml)" htmlFor="water">
+            <input id="water" type="number" min={0} step={100} value={settings.waterTargetMl} onChange={(e) => setting('waterTargetMl', Number(e.target.value))} />
           </Field>
           <Field label="Acordo às" htmlFor="wake"><input id="wake" type="time" value={settings.wake} onChange={(e) => e.target.value && setting('wake', e.target.value)} /></Field>
           <Field label="Durmo às" htmlFor="sleep"><input id="sleep" type="time" value={settings.sleep} onChange={(e) => e.target.value && setting('sleep', e.target.value)} /></Field>
