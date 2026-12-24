@@ -1,6 +1,6 @@
 // Contas bancárias: categorias, conciliação do extrato, saldos e relatório.
 import { diffDays } from './dates'
-import { addMonths, commitments, TRANSFER, type Commitment } from './finance'
+import { addMonths, commitments, spendingByCategory, TRANSFER, type Commitment } from './finance'
 import type { Statement, StatementRow } from './statement'
 import type { Account, AppData, Transaction } from './types'
 
@@ -26,7 +26,7 @@ const RULES: [RegExp, string][] = [
 ]
 
 /** o que você já escolheu para a mesma descrição vale mais que as regras */
-export function categorize(description: string, history: Transaction[]): string {
+export function categorize(description: string, history: { description: string; category: string }[]): string {
   const key = descriptionKey(description)
   const known = key ? [...history].reverse().find((t) => t.category !== 'outros' && descriptionKey(t.description) === key) : undefined
   if (known) return known.category
@@ -65,7 +65,7 @@ export function planImport(data: AppData, accountId: string, rows: StatementRow[
     const n = seen.get(base) ?? 0
     seen.set(base, n + 1)
     const importId = n ? `${base}.${n}` : base
-    const item = { row, importId, category: categorize(row.description, data.transactions) }
+    const item = { row, importId, category: categorize(row.description, [...data.cardPurchases, ...data.transactions]) }
     if (imported.has(importId)) return { ...item, status: 'repetido' }
 
     const distance = (t: Transaction) => Math.abs(diffDays(t.date, row.date))
@@ -131,12 +131,10 @@ export function accountBalance(data: AppData, account: Account): number | null {
 
 function totals(data: AppData, month: string) {
   const tx = data.transactions.filter((t) => t.date.startsWith(month) && t.category !== TRANSFER)
-  const byCategory = new Map<string, number>()
-  for (const t of tx) if (t.amount < 0) byCategory.set(t.category, (byCategory.get(t.category) ?? 0) - cents(t.amount))
   return {
     received: tx.reduce((s, t) => s + Math.max(0, cents(t.amount)), 0) / 100,
     spent: tx.reduce((s, t) => s + Math.max(0, -cents(t.amount)), 0) / 100,
-    byCategory,
+    byCategory: spendingByCategory(data, month),
   }
 }
 

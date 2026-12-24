@@ -88,3 +88,11 @@ lançamentos importados entram no documento. `domain/ledger.ts` faz a conciliaç
 
 O documento sincronizado tem limite de 1,5 MB, o que comporta alguns milhares de lançamentos. Separar
 em tabelas está no roadmap (2.1).
+
+### Fatura do cartão
+
+`domain/invoice.ts` usa o mesmo leitor. O sinal das compras é o da maioria das linhas (cada banco usa
+um) e o pagamento da fatura anterior é descartado. A fatura é a que você escolhe na prévia, não a data
+da linha. "Parcela 2/5" cria uma compra com as 4 parcelas restantes, reconhecida nas faturas
+seguintes. Quando há um pagamento de valor exato no extrato, a fatura recebe baixa, e o relatório
+divide esse pagamento pelas categorias das compras, no mês em que foi pago.

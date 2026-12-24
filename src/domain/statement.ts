@@ -11,11 +11,12 @@ export interface StatementRow {
 
 export interface Statement {
   rows: StatementRow[]
-  /** saldo informado pelo banco (só OFX) */
+  /** saldo informado pelo banco (só OFX de conta) */
   balance?: { value: number; date: string }
+  /** quando o arquivo diz o que é; muitos CSVs não dizem */
+  kind?: 'conta' | 'cartao'
 }
 
-const CARD = 'Este arquivo é de fatura de cartão. Por enquanto só importo extrato de conta.'
 const UNKNOWN = 'Não reconheci o arquivo. Exporte o extrato da conta em OFX ou CSV.'
 const MAX_ROWS = 3000
 
@@ -65,7 +66,7 @@ const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 const unescape = (s: string) => s.replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => entities[name]!)
 
 function parseOfx(text: string): Statement {
-  if (/<CCSTMTRS>|<CREDITCARDMSGSRSV1>/i.test(text)) throw new Error(CARD)
+  const card = /<CCSTMTRS>|<CREDITCARDMSGSRSV1>/i.test(text)
   // OFX 1.x não fecha as tags: o valor vai até o fim da linha ou a próxima tag
   const tag = (block: string, name: string) => unescape(block.match(new RegExp(`<${name}>([^<\\r\\n]*)`, 'i'))?.[1]?.trim() ?? '')
   const date = (value: string) => {
@@ -87,7 +88,9 @@ function parseOfx(text: string): Statement {
   const ledger = text.split(/<LEDGERBAL>/i)[1]
   const value = ledger ? amount(tag(ledger, 'BALAMT')) : null
   const asOf = ledger ? date(tag(ledger, 'DTASOF')) : null
-  return { rows, balance: value !== null && asOf ? { value, date: asOf } : undefined }
+  // no cartão o "saldo" é a dívida, que o app calcula pelas compras
+  if (card) return { rows, kind: 'cartao' }
+  return { rows, kind: 'conta', balance: value !== null && asOf ? { value, date: asOf } : undefined }
 }
 
 function cells(text: string, delimiter: string): string[][] {
@@ -127,9 +130,9 @@ function parseCsv(text: string): Statement {
       const credit = find(/^(credito|entrada)/)
       const debit = find(/^(debito|saida)/)
       if (date < 0 || (value < 0 && (credit < 0 || debit < 0))) continue
-      // o CSV de cartão do Nubank é "date,title,amount", com compra positiva
-      if (header.includes('title') && header.includes('amount')) throw new Error(CARD)
-      const texts = header.flatMap((name, i) => (/^(descricao|historico|lancamento|memo|detalhe)/.test(name) && i !== date ? [i] : []))
+      // o CSV de cartão do Nubank é "date,title,amount"
+      const kind = header.includes('title') && header.includes('amount') ? 'cartao' : undefined
+      const texts = header.flatMap((name, i) => (/^(descricao|historico|lancamento|memo|detalhe|title|estabelecimento)/.test(name) && i !== date ? [i] : []))
       const id = find(/^(identificador|fitid|id$)/)
 
       const rows = table.slice(h + 1).flatMap((line): StatementRow[] => {
@@ -144,7 +147,7 @@ function parseCsv(text: string): Statement {
         if (!when || !amount || isBalanceLine(description)) return []
         return [{ date: when, amount, description, bankId: (id >= 0 && line[id]) || undefined }]
       })
-      return { rows }
+      return { rows, kind }
     }
   }
   throw new Error(UNKNOWN)

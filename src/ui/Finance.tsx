@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { addDays, diffDays, formatDay } from '../domain/dates'
-import { addMonths, canBuy, commitments, firstInvoiceMonth, invoiceItems, money, monthSummary, debtBalance, monthsToPayOff, perDay, subscriptionsPerMonth, togglePaid, type Commitment } from '../domain/finance'
+import { addMonths, canBuy, commitments, firstInvoiceMonth, invoiceItems, startMonth, money, monthSummary, debtBalance, monthsToPayOff, perDay, subscriptionsPerMonth, togglePaid, type Commitment } from '../domain/finance'
 import type { Question } from '../domain/finance'
 import type { Settings } from '../domain/types'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, Meter, PageHead, Segmented, Sheet } from './components'
 import { accountBalance } from '../domain/ledger'
+import { EditPurchase, InvoiceImport } from './Invoice'
 import { Ledger } from './Ledger'
 import { Report } from './Report'
 
@@ -287,6 +288,8 @@ function Bills({ store }: { store: Store }) {
 function Cards({ store }: { store: Store }) {
   const { data, today, update } = store
   const [form, setForm] = useState<{ kind: 'card' } | { kind: 'compra'; cardId: string } | null>(null)
+  const [editing, setEditing] = useState('')
+  const purchase = data.cardPurchases.find((p) => p.id === editing)
 
   return (
     <>
@@ -296,36 +299,45 @@ function Cards({ store }: { store: Store }) {
         const owed = data.cardPurchases
           .filter((p) => p.cardId === card.id)
           .reduce((s, p) => {
-            const first = firstInvoiceMonth(card, p.date)
+            const first = startMonth(card, p)
             let open = 0
             for (let i = 0; i < p.installments; i++)
               if (!data.payments.some((x) => x.key === `fatura:${card.id}:${addMonths(first, i)}`)) open += p.amount / p.installments
             return s + open
           }, 0)
+        const months = data.cardPurchases.filter((p) => p.cardId === card.id).map((p) => startMonth(card, p)).sort()
+        const past: string[] = []
+        for (let m = months[0] ?? next; m < next; m = addMonths(m, 1)) if (invoiceItems(card, data.cardPurchases, m).length) past.unshift(m)
+        const invoice = (month: string, open: boolean) => {
+          const items = invoiceItems(card, data.cardPurchases, month)
+          const paid = data.payments.some((x) => x.key === `fatura:${card.id}:${month}`)
+          return (
+            <details key={month} open={open}>
+              <summary>Fatura de {monthName(month)}: {money(items.reduce((s, x) => s + x.value, 0))}{paid ? ' · ✓ paga' : ''}</summary>
+              {items.map((x) => (
+                <div key={x.id} className="account">
+                  <span>{x.description}<span className="meta">{x.of > 1 ? `parcela ${x.part}/${x.of}` : short(x.date)} · {x.category}</span></span>
+                  <span className="num">{money(x.value)}</span>
+                  <button className="btn ghost" onClick={() => setEditing(x.id)}>Editar</button>
+                </div>
+              ))}
+            </details>
+          )
+        }
         return (
           <section key={card.id} className="panel">
             <h2>Cartão {card.name}</h2>
             <span className="meta">fecha dia {card.closingDay}, vence dia {card.dueDay}</span>
             <Meter value={owed} max={card.limit} color={owed > card.limit * 0.7 ? 'var(--danger)' : 'var(--area-3)'} label="Limite usado" />
             <span className="meta">{money(owed)} comprometidos de {money(card.limit)}</span>
-            {[0, 1, 2].map((n) => {
-              const month = addMonths(next, n)
-              const items = invoiceItems(card, data.cardPurchases, month)
-              return (
-                <details key={month} open={n === 0}>
-                  <summary>Fatura de {monthName(month)}: {money(items.reduce((s, x) => s + x.value, 0))}</summary>
-                  {items.map((x) => (
-                    <div key={x.id} className="between">
-                      <span>{x.description}<span className="meta">{x.installments > 1 ? `parcela ${x.part}/${x.installments}` : short(x.date)}</span></span>
-                      <span className="row">
-                        <span className="num">{money(x.value)}</span>
-                        <ConfirmButton confirm="Excluir compra?" onConfirm={() => update((d) => ({ ...d, cardPurchases: d.cardPurchases.filter((p) => p.id !== x.id) }))}>×</ConfirmButton>
-                      </span>
-                    </div>
-                  ))}
-                </details>
-              )
-            })}
+            {past.length > 0 && (
+              <details open={past.includes(addMonths(next, -1))}>
+                <summary>Faturas anteriores ({past.length})</summary>
+                {past.map((month) => invoice(month, month === addMonths(next, -1)))}
+              </details>
+            )}
+            {[0, 1, 2].map((n) => invoice(addMonths(next, n), n === 0))}
+            <InvoiceImport store={store} card={card} />
             <div className="row">
               <button className="btn" onClick={() => setForm({ kind: 'compra', cardId: card.id })}>Lançar compra</button>
               <ConfirmButton confirm="Excluir cartão e compras?" onConfirm={() => update((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== card.id), cardPurchases: d.cardPurchases.filter((p) => p.cardId !== card.id) }))}>Excluir cartão</ConfirmButton>
@@ -334,6 +346,8 @@ function Cards({ store }: { store: Store }) {
         )
       })}
       <button className="btn ghost" onClick={() => setForm({ kind: 'card' })}>Novo cartão</button>
+
+      {purchase && <EditPurchase store={store} purchase={purchase} onClose={() => setEditing('')} />}
 
       {form?.kind === 'card' && (
         <Sheet title="Novo cartão" onClose={() => setForm(null)} onSubmit={(f) => update((d) => ({ ...d, cards: [...d.cards, { id: makeId(), name: String(f.get('name')).trim(), limit: Number(f.get('limit')), closingDay: Number(f.get('closing')), dueDay: Number(f.get('due')) }] }))}>

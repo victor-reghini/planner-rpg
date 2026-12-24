@@ -4,7 +4,7 @@ Planner anual no estilo RPG: um planner, habit tracker e life tracker em que o d
 funciona como um jogo. Suas tarefas e objetivos viram missões diárias, ajustadas à sua agenda.
 
 - **App:** https://planner-rpg.netlify.app
-- **Versão:** 0.8.0 ([histórico de alterações](CHANGELOG.md))
+- **Versão:** 0.9.0 ([histórico de alterações](CHANGELOG.md))
 - **Estado:** protótipo em evolução, um módulo por vez ([roadmap](docs/ROADMAP.md))
 
 ## O que o app faz
@@ -18,7 +18,7 @@ funciona como um jogo. Suas tarefas e objetivos viram missões diárias, ajustad
 | Alimentação | Refeições, calorias e macros, água e lista de compras |
 | Corpo | Peso, percentual de gordura e medidas |
 | Biblioteca | Livros, progresso de leitura e resenhas |
-| Finanças | Lançamentos, contas, assinaturas, cartão, dívidas e "posso comprar?"; extrato OFX/CSV, saldo por conta e relatório mensal |
+| Finanças | Lançamentos, contas, assinaturas, cartão, dívidas e "posso comprar?"; extrato OFX/CSV, saldo por conta e relatório mensal; fatura do cartão por categoria |
 | Herói | Níveis, moedas, conquistas, gráfico radar, visão do ano e loja de recompensas |
 
 Hábitos ligados a um módulo (água, treino, leitura e outros) se concluem sozinhos quando o registro

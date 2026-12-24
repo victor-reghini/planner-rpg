@@ -272,6 +272,11 @@ export interface CardPurchase {
   installments: number
   description: string
   category: string
+  /** mês ('AAAA-MM') da primeira parcela, quando veio da fatura; sem ele, calcula pela data */
+  invoice?: string
+  /** parcelas anteriores à primeira conhecida: a compra já estava em andamento */
+  offset?: number
+  importId?: string
 }
 
 /** liga um pagamento ao lançamento que ele criou */

@@ -18,7 +18,7 @@ Um módulo por vez.
 - [ ] **4. Claude:** conector MCP com OAuth.
 - [ ] **5. Finanças:**
   - [x] importação OFX/CSV, saldo por conta e relatórios por mês;
-  - [ ] importar fatura de cartão e separar a fatura por categoria no orçamento e no relatório;
+  - [x] importar fatura de cartão e separar a fatura por categoria no orçamento e no relatório;
   - [ ] avisos de vencimento por notificação;
   - [ ] Open Finance (exige um agregador contratado).
 - [ ] **6. Treino:** progressão de carga sugerida, planos de corrida por semanas, GPS ou importação

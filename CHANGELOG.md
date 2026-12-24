@@ -4,6 +4,19 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.9.0] - 2026-12-24
+
+### Adicionado
+- Importação da **fatura do cartão** (OFX ou CSV) na aba Cartão, com parcelas projetadas nas próximas
+  faturas, sem repetir o que já é conhecido e marcando assinaturas cobradas no cartão.
+- Edição de compras do cartão e faturas anteriores na tela.
+
+### Alterado
+- O pagamento de uma fatura é aberto nas categorias das compras, no relatório e no orçamento.
+
+### Corrigido
+- Abas de Finanças coladas em telas estreitas.
+
 ## [0.8.0] - 2026-12-24
 
 ### Adicionado

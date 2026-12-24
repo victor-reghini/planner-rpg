@@ -48,9 +48,8 @@ describe('leitura de extratos', () => {
     expect(decodeStatement(new Uint8Array([0x53, 0x61, 0x6c, 0xe1, 0x72, 0x69, 0x6f]).buffer)).toBe('Salário')
   })
 
-  it('recusa fatura de cartão e arquivo desconhecido', () => {
-    expect(() => parseStatement('<OFX><CREDITCARDMSGSRSV1></OFX>')).toThrow(/fatura de cartão/)
-    expect(() => parseStatement('date,title,amount\n2026-03-01,Loja,10')).toThrow(/fatura de cartão/)
+  it('reconhece fatura de cartão e recusa arquivo desconhecido', () => {
+    expect(parseStatement('date,title,amount\n2026-03-01,Loja,10').kind).toBe('cartao')
     expect(() => parseStatement('nome;idade\nAna;30')).toThrow(/Não reconheci/)
   })
 })

@@ -25,13 +25,16 @@ export function firstInvoiceMonth(card: Card, date: string): string {
   return card.dueDay > card.closingDay ? closing : addMonths(closing, 1)
 }
 
+export const startMonth = (card: Card, p: CardPurchase) => p.invoice ?? firstInvoiceMonth(card, p.date)
+
 export function invoiceItems(card: Card, purchases: CardPurchase[], month: string) {
   return purchases
     .filter((p) => p.cardId === card.id)
     .flatMap((p) => {
-      const first = firstInvoiceMonth(card, p.date)
+      const first = startMonth(card, p)
+      const offset = p.offset ?? 0
       for (let i = 0; i < p.installments; i++)
-        if (addMonths(first, i) === month) return [{ ...p, part: i + 1, value: +(p.amount / p.installments).toFixed(2) }]
+        if (addMonths(first, i) === month) return [{ ...p, part: offset + i + 1, of: offset + p.installments, value: +(p.amount / p.installments).toFixed(2) }]
       return []
     })
 }
@@ -117,6 +120,38 @@ export function dueSoon(data: AppData, today: string, days = 3): Commitment[] {
   return [month, addMonths(month, 1)].flatMap((m) => commitments(data, m)).filter((c) => !c.paid && c.due <= limit)
 }
 
+/** saídas do mês por categoria, em centavos; o pagamento de uma fatura é aberto nas compras dela */
+export function spendingByCategory(data: AppData, month: string): Map<string, number> {
+  const out = new Map<string, number>()
+  const add = (name: string, value: number) => value && out.set(name, (out.get(name) ?? 0) + value)
+  const invoices = new Map(data.payments.filter((p) => p.key.startsWith('fatura:')).map((p) => [p.txId, p.key]))
+
+  for (const t of data.transactions) {
+    if (!t.date.startsWith(month) || t.amount >= 0 || t.category === TRANSFER) continue
+    const paid = Math.round(-t.amount * 100)
+    const [, cardId, invoiceMonth] = invoices.get(t.id)?.split(':') ?? []
+    const card = data.cards.find((c) => c.id === cardId)
+    const groups = new Map<string, number>()
+    if (card && invoiceMonth)
+      for (const item of invoiceItems(card, data.cardPurchases, invoiceMonth)) groups.set(item.category, (groups.get(item.category) ?? 0) + Math.round(item.value * 100))
+    // estorno maior que as compras da categoria não vira gasto negativo
+    const positive = [...groups].filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1])
+    const total = positive.reduce((s, [, value]) => s + value, 0)
+    if (!total) {
+      add(t.category, paid)
+      continue
+    }
+    const ratio = Math.min(1, paid / total)
+    const shares = positive.map(([name, value]) => [name, Math.round(value * ratio)] as const)
+    const rest = paid - shares.reduce((s, [, value]) => s + value, 0)
+    shares.forEach(([name, value]) => add(name, value))
+    // sobra de arredondamento vai para a maior; o que passar das compras continua como cartão
+    if (Math.abs(rest) <= shares.length) add(shares[0]![0], rest)
+    else add('cartão', rest)
+  }
+  return out
+}
+
 export function monthSummary(data: AppData, month: string) {
   const tx = data.transactions.filter((t) => t.date.startsWith(month) && t.category !== TRANSFER)
   const spent = -tx.filter((t) => t.amount < 0).reduce((s, t) => s + t.amount, 0)
@@ -124,9 +159,7 @@ export function monthSummary(data: AppData, month: string) {
   const income = Math.max(data.settings.monthlyIncome, received)
   const pending = commitments(data, month).filter((c) => !c.paid).reduce((s, c) => s + c.amount, 0)
   const savings = data.settings.monthlySavings
-  const byCategory = tx
-    .filter((t) => t.amount < 0)
-    .reduce<Record<string, number>>((acc, t) => ({ ...acc, [t.category]: (acc[t.category] ?? 0) - t.amount }), {})
+  const byCategory: Record<string, number> = Object.fromEntries([...spendingByCategory(data, month)].map(([name, value]) => [name, value / 100]))
   return { income, spent, pending, savings, free: income - spent - pending - savings, byCategory }
 }
 

@@ -87,7 +87,9 @@ function Import({ store }: { store: Store }) {
     setKept(new Set())
     try {
       if (file.size > 3_000_000) throw new Error('Arquivo grande demais. Exporte um período menor.')
-      setStatement(parseStatement(decodeStatement(await file.arrayBuffer())))
+      const read = parseStatement(decodeStatement(await file.arrayBuffer()))
+      if (read.kind === 'cartao') throw new Error('Este arquivo é de fatura de cartão: importe na aba Cartão.')
+      setStatement(read)
     } catch (error) {
       setStatement(null)
       setMessage((error as Error).message)
