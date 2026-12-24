@@ -115,10 +115,10 @@ describe('sincronização', () => {
   })
 
   it('um campo novo e vazio não conta como mudança de quem já tinha os dados', () => {
-    const { calendars, ...before } = named('Ana')
+    const { skippedCalendars, ...before } = named('Ana')
     expect(hash(named('Ana'))).toBe(hash(before as AppData))
-    expect(hash({ ...named('Ana'), calendars: [{ id: 'a', url: 'u' }] })).not.toBe(hash(before as AppData))
-    expect(calendars).toEqual([])
+    expect(hash({ ...named('Ana'), skippedCalendars: ['a'] })).not.toBe(hash(before as AppData))
+    expect(skippedCalendars).toEqual([])
   })
 
   it('mostra o motivo quando o servidor recusa', async () => {

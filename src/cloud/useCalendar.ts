@@ -1,109 +1,132 @@
-// Agendas do Google: os compromissos ficam num cache do aparelho e entram só no cálculo do dia.
+// Google Agenda: os compromissos ficam num cache do aparelho e entram só no cálculo do dia.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDays } from '../domain/dates'
-import type { CalEvent, CalendarFeed } from '../domain/types'
+import type { CalEvent } from '../domain/types'
 import type { Store } from '../store/useStore'
 import type { Cloud } from './useCloud'
 
-const KEY = 'planner-rpg:calendar'
+const KEY = 'planner-rpg:google'
 const STALE = 15 * 60_000
 
-export interface Cached {
+export interface GoogleCalendar {
+  id: string
   name: string
-  events: CalEvent[]
+  primary: boolean
+  failed: boolean
+}
+
+interface Cache {
+  uid: string
   at: number
+  skip: string
+  connected: boolean
+  email?: string
+  calendars: GoogleCalendar[]
+  events: CalEvent[]
   error?: string
 }
 
-type Cache = Record<string, Cached>
-
 const MESSAGES: Record<string, string> = {
-  'agenda-nao-encontrada': 'Endereço não encontrado. Copie de novo o endereço secreto no Google Agenda.',
-  'agenda-fora': 'O Google Agenda não respondeu. Tento de novo depois.',
-  'agenda-grande': 'Esta agenda é grande demais para ler.',
-  'agenda-invalida': 'O endereço não devolveu uma agenda.',
-  endereco: 'Use o endereço secreto no formato iCal do Google Agenda.',
+  ok: '',
+  negado: 'Você não autorizou o acesso à agenda.',
+  expirou: 'O pedido expirou. Toque em conectar de novo.',
+  falha: 'O Google não concluiu a conexão. Tente de novo.',
+  'outra-conta': 'Autorize com a mesma conta Google que você usa para entrar no app.',
+  'permissao-incompleta': 'Marque todas as permissões de agenda na tela do Google para conectar.',
+  'google-nao-configurado': 'A conexão com o Google Agenda ainda não foi configurada no servidor.',
+  'google-fora': 'O Google Agenda não respondeu. Tento de novo depois.',
   'sessao-invalida': 'Sua sessão expirou. Saia e entre de novo.',
+  'sem-email': 'Sua conta precisa de um e-mail verificado.',
 }
 
-const readCache = (): Cache => {
+/** resultado que o Google devolve ao voltar para o app, lido uma vez e tirado do endereço */
+const returned = (() => {
+  if (typeof location === 'undefined') return null
+  const url = new URL(location.href)
+  const result = url.searchParams.get('google')
+  if (result === null) return null
+  url.searchParams.delete('google')
+  history.replaceState(null, '', url)
+  return result
+})()
+
+const readCache = (): Cache | null => {
   try {
-    return (JSON.parse(localStorage.getItem(KEY) ?? '{}') as Cache) || {}
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null') as Cache | null
   } catch {
-    return {}
+    return null
   }
 }
-const writeCache = (cache: Cache) => {
+const writeCache = (cache: Cache | null) => {
   try {
-    Object.keys(cache).length ? localStorage.setItem(KEY, JSON.stringify(cache)) : localStorage.removeItem(KEY)
+    cache ? localStorage.setItem(KEY, JSON.stringify(cache)) : localStorage.removeItem(KEY)
   } catch {
     // sem armazenamento: busca de novo na próxima abertura
   }
 }
 
-/** o cache é por endereço: trocar o endereço de uma agenda busca tudo de novo */
-const keyOf = (feed: CalendarFeed) => `${feed.id}:${feed.url}`
-
 export function useCalendar({ data, today, setExternal }: Store, cloud: Cloud) {
-  const [cache, setCache] = useState<Cache>(readCache)
+  const [cache, setCache] = useState<Cache | null>(readCache)
   const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState(returned ? (MESSAGES[returned] ?? MESSAGES.falha!) : '')
   const running = useRef(false)
-  const state = useRef({ feeds: data.calendars, user: cloud.user, cache, today })
-  state.current = { feeds: data.calendars, user: cloud.user, cache, today }
+  /** ao voltar do Google, ignora o que estava guardado */
+  const fresh = useRef(returned === 'ok')
+  const skip = data.skippedCalendars.join('|')
+  const state = useRef({ user: cloud.user, cache, today, skipped: data.skippedCalendars })
+  state.current = { user: cloud.user, cache, today, skipped: data.skippedCalendars }
+
+  const post = async (action: string, body: unknown) => {
+    const res = await fetch(`/api/google/${action}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await state.current.user!.token()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(MESSAGES[json.error] ?? `O servidor respondeu com erro (${res.status}).`)
+    return json
+  }
 
   const refresh = useCallback(async (force: boolean) => {
-    const { feeds, user, today } = state.current
+    const { user, cache, today, skipped } = state.current
     if (!user || running.current) return
-    const due = feeds.filter((f) => {
-      const hit = state.current.cache[keyOf(f)]
-      return force || !hit || Date.now() - hit.at > STALE
-    })
-    if (!due.length) return
+    const known = cache?.uid === user.uid ? cache : null
+    if (!force && !fresh.current && known && known.skip === skipped.join('|') && Date.now() - known.at < STALE) return
     running.current = true
+    fresh.current = false
     setLoading(true)
-    const results: Cache = {}
-    for (const feed of due) {
-      const old = state.current.cache[keyOf(feed)]
-      const fail = (error: string) => (results[keyOf(feed)] = { name: old?.name ?? 'Agenda', events: old?.events ?? [], at: Date.now(), error })
-      try {
-        const res = await fetch('/api/calendar', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${await user.token()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: feed.url, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: addDays(today, -1), to: addDays(today, 60) }),
-        })
-        const body = await res.json()
-        if (!res.ok) fail(MESSAGES[body.error] ?? `O servidor respondeu com erro (${res.status}).`)
-        else
-          results[keyOf(feed)] = {
-            name: body.name,
-            at: Date.now(),
-            events: (body.events as (Omit<CalEvent, 'id' | 'source'> & { uid: string })[]).map(({ uid, ...e }) => ({ ...e, id: `g:${feed.id}:${uid}:${e.date}:${e.start}`, source: 'google' })),
-          }
-      } catch {
-        fail('Sem conexão. Mostrando a última leitura.')
+    let next: Cache
+    const base = { uid: user.uid, at: Date.now(), skip: skipped.join('|') }
+    try {
+      const body = await post('events', { from: addDays(today, -1), to: addDays(today, 60), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, skip: skipped })
+      if (body.expired) setMessage('O acesso à sua agenda foi revogado ou venceu. Conecte de novo.')
+      next = {
+        ...base,
+        connected: !!body.connected,
+        email: body.email,
+        calendars: body.calendars ?? [],
+        events: ((body.events ?? []) as (Omit<CalEvent, 'id' | 'source'> & { uid: string })[]).map(({ uid, ...e }) => ({ ...e, id: `g:${uid}:${e.date}:${e.start}`, source: 'google' })),
       }
+    } catch (e) {
+      const error = e instanceof TypeError || e instanceof SyntaxError ? 'Sem conexão. Mostrando a última leitura.' : (e as Error).message
+      next = { connected: false, calendars: [], events: [], ...known, ...base, error }
     }
     running.current = false
     setLoading(false)
     // saiu da conta enquanto buscava: não guarda nada
-    if (state.current.user?.uid === user.uid) setCache((c) => ({ ...c, ...results }))
+    if (state.current.user?.uid === user.uid) setCache(next)
   }, [])
 
-  const feeds = data.calendars.map(keyOf).join('|')
-
-  // só o que está conectado conta; ao sair da conta, apaga tudo
+  // ao sair da conta, apaga o que foi lido
   useEffect(() => {
     if (cloud.user === undefined) return
-    setCache((c) => {
-      const keep = Object.fromEntries(Object.entries(c).filter(([k]) => cloud.user && state.current.feeds.some((f) => keyOf(f) === k)))
-      return Object.keys(keep).length === Object.keys(c).length ? c : keep
-    })
-  }, [cloud.user?.uid, cloud.user === null, feeds])
+    setCache((c) => (c && c.uid !== cloud.user?.uid ? null : c))
+  }, [cloud.user?.uid, cloud.user === null])
 
   useEffect(() => {
     writeCache(cache)
-    setExternal(state.current.feeds.flatMap((f) => cache[keyOf(f)]?.events ?? []))
-  }, [cache, feeds])
+    setExternal(cache?.events ?? [])
+  }, [cache])
 
   useEffect(() => {
     refresh(false)
@@ -116,10 +139,33 @@ export function useCalendar({ data, today, setExternal }: Store, cloud: Cloud) {
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('online', check)
     }
-    // `loading` na lista: uma agenda conectada durante outra leitura é buscada em seguida
-  }, [cloud.user?.uid, feeds, today, loading])
+    // `loading` na lista: uma agenda desmarcada durante outra leitura vale em seguida
+  }, [cloud.user?.uid, skip, today, loading])
 
-  return { enabled: cloud.enabled, signedIn: !!cloud.user, loading, status: (feed: CalendarFeed) => cache[keyOf(feed)], refresh: () => refresh(true) }
+  const act = async (run: () => Promise<void>) => {
+    setMessage('')
+    try {
+      await run()
+    } catch (e) {
+      setMessage(e instanceof TypeError || e instanceof SyntaxError ? 'Sem conexão. Tente de novo.' : (e as Error).message)
+    }
+  }
+
+  return {
+    enabled: cloud.enabled,
+    signedIn: !!cloud.user,
+    loading,
+    message,
+    /** null enquanto ainda não perguntou ao servidor */
+    account: cache && cache.uid === cloud.user?.uid ? cache : null,
+    refresh: () => refresh(true),
+    connect: () => act(async () => location.assign((await post('connect', {})).url)),
+    disconnect: () =>
+      act(async () => {
+        await post('disconnect', {})
+        setCache((c) => c && { ...c, connected: false, calendars: [], events: [], email: undefined })
+      }),
+  }
 }
 
 export type Calendar = ReturnType<typeof useCalendar>

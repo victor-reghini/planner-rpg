@@ -4,6 +4,17 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.6.0] - 2026-12-24
+
+### Adicionado
+- Botão **Conectar Google Agenda**: autorização na tela do Google, com permissão de leitura e escrita
+  (eventos, agenda própria do app e lista de agendas). A escrita ainda não é usada.
+- Escolha de quais agendas entram no planejamento. A conexão vale para todos os aparelhos.
+- Token de acesso cifrado no banco (`google_account`) e função `/api/google/*`.
+
+### Removido
+- Conexão pelo endereço secreto iCal e a função `/api/calendar`, introduzidas na 0.5.0.
+
 ## [0.5.0] - 2026-12-24
 
 ### Adicionado

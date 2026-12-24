@@ -4,7 +4,7 @@ Planner anual no estilo RPG: um planner, habit tracker e life tracker em que o d
 funciona como um jogo. Suas tarefas e objetivos viram missões diárias, ajustadas à sua agenda.
 
 - **App:** https://planner-rpg.netlify.app
-- **Versão:** 0.5.0 ([histórico de alterações](CHANGELOG.md))
+- **Versão:** 0.6.0 ([histórico de alterações](CHANGELOG.md))
 - **Estado:** protótipo em evolução, um módulo por vez ([roadmap](docs/ROADMAP.md))
 
 ## O que o app faz
@@ -29,7 +29,7 @@ Hábitos ligados a um módulo (água, treino, leitura e outros) se concluem sozi
 1. Abra o app. O primeiro acesso mostra dados de exemplo; toque em **Começar do zero**.
 2. Cadastre tarefas e objetivos em **Plano** e compromissos em **Agenda**.
 3. Para usar em mais de um aparelho, entre com Google em **Herói → Conta**.
-4. Com login, conecte o Google Agenda em **Agenda**, colando o endereço secreto no formato iCal.
+4. Com login, toque em **Agenda → Conectar Google Agenda** e autorize o acesso.
 5. No celular, use "Adicionar à tela de início". Ainda não há uso offline do site.
 
 Sem login, os dados ficam só no navegador; faça backup em **Herói**. Com login, só os e-mails
@@ -43,7 +43,8 @@ liberados na configuração usam a nuvem.
 |---|---|
 | Interface | React 19, TypeScript 7, Vite 8, CSS próprio |
 | Login | Firebase Authentication (Google) |
-| API | Netlify Functions (`/api/state` e `/api/calendar`) |
+| API | Netlify Functions (`/api/state` e `/api/google/*`) |
+| Agenda | Google Calendar API, OAuth 2.0 com acesso offline |
 | Banco | Neon (PostgreSQL), via `@neondatabase/serverless` |
 | Testes | Vitest 5, com PGlite como Postgres nos testes da API |
 | Hospedagem | Netlify, com deploy automático a cada push na `main` |
@@ -56,15 +57,16 @@ graph LR
   A[App React<br/>cópia local] -->|login| F[Firebase Auth]
   A -->|ID token| N[Netlify Function<br/>/api/state]
   N -->|SQL| D[(Neon Postgres)]
-  A -->|ID token| C[Netlify Function<br/>/api/calendar]
-  C -->|iCal| G[Google Agenda]
+  A -->|ID token| C[Netlify Function<br/>/api/google]
+  C -->|token cifrado| D
+  C -->|OAuth| G[Google Agenda]
 ```
 
 - O navegador não acessa o banco. A função confere o ID token e usa apenas o usuário do token.
 - Cada usuário tem um documento na tabela `app_state`, com número de revisão. Gravação baseada em
   revisão antiga é recusada, e o app pergunta qual versão manter.
-- Os compromissos do Google ficam num cache do aparelho, fora do documento salvo. Só o endereço da
-  agenda é sincronizado.
+- Os compromissos do Google ficam num cache do aparelho, fora do documento salvo. O token de acesso
+  fica cifrado no banco e não chega ao navegador.
 
 ### Estrutura
 
@@ -73,7 +75,7 @@ src/domain/          regras puras e testadas (missões, XP, finanças, treino, n
 src/store/           cópia local dos dados
 src/cloud/           login e sincronização
 src/ui/              telas
-server/              API: confere o token, grava o documento e lê as agendas
+server/              API: confere o token, grava o documento e fala com o Google Agenda
 netlify/functions/   ponto de entrada da API
 db/                  esquema normalizado proposto para as próximas etapas
 docs/                documentação
@@ -108,6 +110,8 @@ npm run build
 | `VITE_FIREBASE_PROJECT_ID` | projeto do Firebase (app e API) |
 | `DATABASE_URL` | conexão com o Neon (secreta) |
 | `ALLOWED_EMAILS` | contas que podem usar a nuvem |
+| `GOOGLE_CLIENT_ID` | cliente OAuth usado para conectar a agenda |
+| `GOOGLE_CLIENT_SECRET` | segredo desse cliente; também protege os tokens guardados |
 
 Sem as variáveis, o app funciona só no navegador.
 

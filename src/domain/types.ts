@@ -65,11 +65,6 @@ export interface CalEvent {
   source: 'manual' | 'ics' | 'exemplo' | 'google'
 }
 
-/** agenda externa lida pelo endereço secreto no formato iCal */
-export interface CalendarFeed {
-  id: string
-  url: string
-}
 
 export interface Completion {
   id: string
@@ -318,7 +313,8 @@ export interface AppData {
   debts: Debt[]
   challenges: Challenge[]
   shopping: ShoppingItem[]
-  calendars: CalendarFeed[]
+  /** agendas do Google que não entram no planejamento */
+  skippedCalendars: string[]
 }
 
 export interface CheckIn {

@@ -39,7 +39,7 @@ export const stable = (value: unknown): string =>
   )
 
 /** campos criados depois da sincronização: vazios, não contam como mudança em quem já tinha os dados */
-const ADDED_LATER = ['calendars'] as const
+const ADDED_LATER = ['skippedCalendars'] as const
 
 export function hash(data: AppData): string {
   let h = 0x811c9dc5

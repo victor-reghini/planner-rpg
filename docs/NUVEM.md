@@ -31,6 +31,23 @@ Em **Project configuration → Environment variables**:
 
 Depois, faça um novo deploy (**Deploys → Trigger deploy**) para as variáveis valerem.
 
+## 4. Google Agenda
+
+No https://console.cloud.google.com, com o projeto `planner-rpg` selecionado:
+
+1. **APIs e serviços → Biblioteca → Google Calendar API → Ativar**.
+2. **Google Auth Platform → Público-alvo**: o status precisa ser **Em produção**. Em **Teste**, o acesso
+   vence a cada 7 dias.
+3. **Google Auth Platform → Clientes → Web client (auto created by Google Service)**: em
+   **URIs de redirecionamento autorizados**, adicione
+   `https://planner-rpg.netlify.app/api/google/callback`. Copie o **ID do cliente** e o
+   **secret** (se não aparecer, crie um novo).
+4. Na Netlify, crie `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` e faça um novo deploy.
+
+O app pede `calendar.events`, `calendar.app.created` e `calendar.calendarlist.readonly`. Sem verificação
+do Google, a tela de permissão mostra um aviso (**Avançado → continuar**). A agenda conectada precisa
+ser da mesma conta Google usada no login. Trocar o secret exige conectar de novo.
+
 ## Como funciona
 
 - `netlify/functions/state.mts` expõe `GET` e `PUT /api/state`. Cada pedido leva o ID token do

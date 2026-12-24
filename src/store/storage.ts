@@ -14,7 +14,9 @@ export function parseBackup(text: string): AppData {
   if (raw?.version !== 1 || !Array.isArray(raw.tasks) || !Array.isArray(raw.completions))
     throw new Error('Este texto não é um backup do Planner RPG.')
   const base = emptyData()
-  return { ...base, ...raw, settings: { ...base.settings, ...raw.settings } } as AppData
+  const data = { ...base, ...raw, settings: { ...base.settings, ...raw.settings } } as AppData & { calendars?: unknown }
+  delete data.calendars // endereços iCal da versão 0.5: a agenda agora conecta pela conta Google
+  return data
 }
 
 export const localRepository: Repository = {

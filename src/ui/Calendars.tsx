@@ -1,70 +1,53 @@
-import { useState } from 'react'
 import type { Calendar } from '../cloud/useCalendar'
-import { makeId, type Store } from '../store/useStore'
-import { ConfirmButton, Field } from './components'
+import type { Store } from '../store/useStore'
+import { ConfirmButton } from './components'
 
 const ago = (at: number) => new Date(at).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export function Calendars({ store, calendar }: { store: Store; calendar: Calendar }) {
   const { data, update } = store
-  const [url, setUrl] = useState('')
-  const [error, setError] = useState('')
   if (!calendar.enabled) return null
+  const { account } = calendar
   const imported = data.events.filter((e) => e.source === 'ics').length
 
-  const connect = () => {
-    const value = url.trim()
-    if (!value.startsWith('https://calendar.google.com/calendar/ical/') || !value.endsWith('.ics'))
-      return setError('Esse não é o endereço secreto no formato iCal. Ele começa com https://calendar.google.com/calendar/ical/ e termina em .ics.')
-    if (data.calendars.some((c) => c.url === value)) return setError('Essa agenda já está conectada.')
-    setError('')
-    setUrl('')
-    update((d) => ({ ...d, calendars: [...d.calendars, { id: makeId(), url: value }] }))
-  }
+  const toggle = (id: string) =>
+    update((d) => ({ ...d, skippedCalendars: d.skippedCalendars.includes(id) ? d.skippedCalendars.filter((x) => x !== id) : [...d.skippedCalendars, id].sort() }))
 
   return (
     <section className="panel">
       <h2>Google Agenda</h2>
+      {calendar.message && <p role="alert" className="warn-text">{calendar.message}</p>}
       {!calendar.signedIn ? (
-        <p className="muted">Entre com Google na aba Herói para sincronizar sua agenda automaticamente.</p>
+        <p className="muted">Entre com Google na aba Herói para conectar sua agenda.</p>
+      ) : !account ? (
+        <p className="muted">Verificando a conexão…</p>
+      ) : !account.connected ? (
+        <>
+          <p className="muted">Seus compromissos entram no planejamento do dia. A permissão inclui leitura e escrita, para as missões poderem ir para a agenda numa próxima versão.</p>
+          {account.error && <p className="warn-text">{account.error}</p>}
+          <button className="btn" onClick={calendar.connect}>Conectar Google Agenda</button>
+          <p className="meta">Se o Google avisar que o app não foi verificado, toque em “Avançado” e continue.</p>
+        </>
       ) : (
         <>
-          {data.calendars.length > 0 && (
-            <ul className="list">
-              {data.calendars.map((feed) => {
-                const s = calendar.status(feed)
-                return (
-                  <li key={feed.id} className="row">
-                    <span>
-                      <strong>{s?.name ?? 'Agenda'}</strong>
-                      <span className={`meta ${s?.error ? 'warn-text' : ''}`}>{!s ? 'Lendo…' : s.error ?? `${s.events.length} ${s.events.length === 1 ? 'compromisso' : 'compromissos'} nos próximos 60 dias. Lida em ${ago(s.at)}.`}</span>
-                    </span>
-                    <ConfirmButton confirm="Desconectar?" onConfirm={() => update((d) => ({ ...d, calendars: d.calendars.filter((c) => c.id !== feed.id) }))}>Desconectar</ConfirmButton>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          {data.calendars.length > 0 && <button className="btn ghost" onClick={calendar.refresh} disabled={calendar.loading}>{calendar.loading ? 'Atualizando…' : 'Atualizar agora'}</button>}
-          {imported > 0 && data.calendars.length > 0 && (
+          <p className="muted">Conectado como {account.email}.</p>
+          <span className={`meta ${account.error ? 'warn-text' : ''}`}>
+            {account.error ?? `${account.events.length} ${account.events.length === 1 ? 'compromisso' : 'compromissos'} nos próximos 60 dias. Lida em ${ago(account.at)}.`}
+          </span>
+          {account.calendars.map((c) => (
+            <label key={c.id} className="inline">
+              <input type="checkbox" checked={!data.skippedCalendars.includes(c.id)} onChange={() => toggle(c.id)} />
+              {c.name}
+              {c.failed && <span className="meta warn-text">não consegui ler</span>}
+            </label>
+          ))}
+          <button className="btn ghost" onClick={calendar.refresh} disabled={calendar.loading}>{calendar.loading ? 'Atualizando…' : 'Atualizar agora'}</button>
+          {imported > 0 && (
             <ConfirmButton confirm={`Remover ${imported} importados?`} onConfirm={() => update((d) => ({ ...d, events: d.events.filter((e) => e.source !== 'ics') }))}>
               Remover os importados de arquivo (evita repetição)
             </ConfirmButton>
           )}
-          <Field label="Endereço secreto no formato iCal" htmlFor="ical">
-            <input id="ical" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://calendar.google.com/calendar/ical/…" autoComplete="off" />
-          </Field>
-          <button className="btn" onClick={connect} disabled={!url.trim()}>Conectar agenda</button>
-          {error && <p role="alert" className="warn-text">{error}</p>}
-          <details>
-            <summary>Onde acho esse endereço?</summary>
-            <ol>
-              <li>Abra o Google Agenda num navegador (de preferência no computador; o app do celular não mostra).</li>
-              <li>Em Configurações, escolha a agenda na lista à esquerda.</li>
-              <li>Em “Integrar agenda”, copie o “Endereço secreto no formato iCal”.</li>
-            </ol>
-            <p className="muted">Quem tiver esse endereço lê sua agenda, então trate como senha. Ele vai junto no backup.</p>
-          </details>
+          <ConfirmButton confirm="Desconectar a agenda?" onConfirm={calendar.disconnect}>Desconectar</ConfirmButton>
         </>
       )}
     </section>
