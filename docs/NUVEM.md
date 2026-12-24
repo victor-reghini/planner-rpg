@@ -48,6 +48,14 @@ O app pede `calendar.events`, `calendar.app.created` e `calendar.calendarlist.re
 do Google, a tela de permissão mostra um aviso (**Avançado → continuar**). A agenda conectada precisa
 ser da mesma conta Google usada no login. Trocar o secret exige conectar de novo.
 
+### Missões na agenda
+
+O aparelho calcula o plano e envia os próximos 7 dias para `/api/google/missions`, que ajusta a agenda
+**Planner RPG** (cria, atualiza e apaga só os eventos marcados pelo app). O id de cada evento vem do
+usuário, da tarefa e do dia, então reenviar não duplica. O envio só acontece com o app aberto, os dados
+em dia com a nuvem e a agenda lida. Os eventos entram como "livre" e sem lembretes. Dias que já passaram
+ficam como histórico.
+
 ## Como funciona
 
 - `netlify/functions/state.mts` expõe `GET` e `PUT /api/state`. Cada pedido leva o ID token do

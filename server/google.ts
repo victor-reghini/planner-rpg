@@ -1,4 +1,4 @@
-// Google Agenda por OAuth: conectar, ler os compromissos e desconectar.
+// Google Agenda por OAuth: conectar, ler os compromissos, escrever as missões e desconectar.
 // O token de acesso permanente fica cifrado no banco e nunca chega ao navegador.
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { authorize, reply, type Deps, type Query } from './state'
@@ -20,6 +20,10 @@ export const CALENDAR_SCOPES = [
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const MAX_CALENDARS = 25
 const MAX_PAGES = 4
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
+/** agenda criada pelo app; a descrição é a marca que permite reconhecê-la depois de reconectar */
+export const MISSION_CALENDAR = 'Planner RPG'
+export const MISSION_MARKER = 'Missões criadas pelo Planner RPG. Os eventos desta agenda são atualizados pelo app.'
 
 export async function ensureGoogleSchema(query: Query) {
   await query(`create table if not exists google_account (
@@ -28,6 +32,7 @@ export async function ensureGoogleSchema(query: Query) {
     refresh_token text not null,
     updated_at    timestamptz not null default now()
   )`)
+  await query('alter table google_account add column if not exists mission_calendar_id text')
 }
 
 // ---------- segredos derivados do client secret ----------
@@ -194,32 +199,19 @@ export function toEvents(items: ApiEvent[], { from, to, timeZone }: Range): Goog
   return events
 }
 
-async function events(req: Request, deps: GoogleDeps) {
-  const who = await authorize(req, deps)
-  if (who instanceof Response) return who
+interface Session {
+  email: string
+  missionCalendar: string | null
+  call(path: string, init?: { method?: string; params?: Record<string, string>; body?: unknown }): Promise<Response>
+}
 
-  let body: { from?: unknown; to?: unknown; timeZone?: unknown; skip?: unknown }
-  try {
-    body = JSON.parse(await req.text()) ?? {}
-  } catch {
-    return reply(400, { error: 'json' })
-  }
-  const { from, to, timeZone } = body
-  const skip = Array.isArray(body.skip) ? body.skip.map(String) : []
-  if (typeof from !== 'string' || typeof to !== 'string' || !DAY.test(from) || !DAY.test(to) || !(Date.parse(to) - Date.parse(from) <= 120 * 86_400_000))
-    return reply(400, { error: 'formato' })
-  try {
-    if (typeof timeZone !== 'string') throw new Error()
-    new Intl.DateTimeFormat('pt-BR', { timeZone })
-  } catch {
-    return reply(400, { error: 'formato' })
-  }
-
-  const [row] = await deps.query('select email, refresh_token from google_account where user_id = $1', [who.uid])
+/** acesso à conta Google do usuário, ou a resposta a devolver */
+async function session(deps: GoogleDeps, uid: string): Promise<Session | Response> {
+  const [row] = await deps.query('select email, refresh_token, mission_calendar_id from google_account where user_id = $1', [uid])
   if (!row) return reply(200, { connected: false })
 
   const lost = async () => {
-    await deps.query('delete from google_account where user_id = $1', [who.uid])
+    await deps.query('delete from google_account where user_id = $1', [uid])
     return reply(200, { connected: false, expired: true })
   }
   let refresh: string
@@ -234,22 +226,85 @@ async function events(req: Request, deps: GoogleDeps) {
     return error === 'invalid_grant' ? lost() : reply(502, { error: 'google-fora' })
   }
   const { access_token } = (await res.json()) as { access_token: string }
-  const get = async (path: string, params: Record<string, string>) => {
-    const r = await deps.fetch(`${API}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${access_token}` }, signal: AbortSignal.timeout(8000) })
-    if (!r.ok) throw new Error(`Google Agenda respondeu ${r.status}`)
-    return r.json() as Promise<{ items?: unknown[]; nextPageToken?: string }>
+  return {
+    email: String(row.email),
+    missionCalendar: row.mission_calendar_id ? String(row.mission_calendar_id) : null,
+    call: (path, { method = 'GET', params, body } = {}) =>
+      deps.fetch(`${API}${path}${params ? `?${new URLSearchParams(params)}` : ''}`, {
+        method,
+        headers: { Authorization: `Bearer ${access_token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(8000),
+      }),
   }
+}
 
-  let list: { id: string; summary?: string; summaryOverride?: string; primary?: boolean; selected?: boolean; accessRole?: string }[]
+async function getJson(google: Session, path: string, params: Record<string, string>) {
+  const res = await google.call(path, { params })
+  if (!res.ok) throw new Error(`Google Agenda respondeu ${res.status}`)
+  return res.json() as Promise<{ items?: unknown[]; nextPageToken?: string }>
+}
+
+interface ApiCalendar {
+  id: string
+  summary?: string
+  summaryOverride?: string
+  description?: string
+  primary?: boolean
+  selected?: boolean
+  accessRole?: string
+}
+
+const calendarList = async (google: Session) => ((await getJson(google, '/users/me/calendarList', { maxResults: '250' })).items ?? []) as ApiCalendar[]
+
+const margin = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString()
+
+const validTimeZone = (timeZone: unknown): timeZone is string => {
+  if (typeof timeZone !== 'string') return false
   try {
-    list = (await get('/users/me/calendarList', { maxResults: '100' })).items as typeof list
+    new Intl.DateTimeFormat('pt-BR', { timeZone })
+    return true
+  } catch {
+    return false
+  }
+}
+
+const validRange = (from: unknown, to: unknown, maxDays: number): boolean =>
+  typeof from === 'string' && typeof to === 'string' && DAY.test(from) && DAY.test(to) && Date.parse(to) - Date.parse(from) <= maxDays * 86_400_000
+
+async function readBody<T>(req: Request): Promise<T | null> {
+  try {
+    return (JSON.parse(await req.text()) ?? {}) as T
+  } catch {
+    return null
+  }
+}
+
+async function events(req: Request, deps: GoogleDeps) {
+  const who = await authorize(req, deps)
+  if (who instanceof Response) return who
+
+  const body = await readBody<{ from?: unknown; to?: unknown; timeZone?: unknown; skip?: unknown }>(req)
+  if (!body) return reply(400, { error: 'json' })
+  const { from, to, timeZone } = body
+  if (!validRange(from, to, 120) || !validTimeZone(timeZone)) return reply(400, { error: 'formato' })
+  const skip = Array.isArray(body.skip) ? body.skip.map(String) : []
+
+  const google = await session(deps, who.uid)
+  if (google instanceof Response) return google
+
+  let list: ApiCalendar[]
+  try {
+    list = await calendarList(google)
   } catch {
     return reply(502, { error: 'google-fora' })
   }
-  // as que aparecem marcadas no Google Agenda, com a principal primeiro
-  const calendars = (list ?? []).filter((c) => c.primary || c.selected).sort((a, b) => Number(!!b.primary) - Number(!!a.primary)).slice(0, MAX_CALENDARS)
-  const range = { from, to, timeZone: timeZone as string }
-  const margin = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString()
+  // as marcadas no Google Agenda, com a principal primeiro; a agenda das missões fica de fora para elas não contarem como compromisso
+  const calendars = list
+    .filter((c) => (c.primary || c.selected) && c.id !== google.missionCalendar && c.description !== MISSION_MARKER)
+    .sort((a, b) => Number(!!b.primary) - Number(!!a.primary))
+    .slice(0, MAX_CALENDARS)
+  const range = { from: from as string, to: to as string, timeZone }
   const failed = new Set<string>()
 
   const found = await Promise.all(
@@ -258,8 +313,8 @@ async function events(req: Request, deps: GoogleDeps) {
       try {
         let page: string | undefined
         for (let i = 0; i < MAX_PAGES; i++) {
-          const data = await get(`/calendars/${encodeURIComponent(c.id)}/events`, {
-            singleEvents: 'true', maxResults: '500', timeMin: margin(from, -1), timeMax: margin(to, 2), ...(page ? { pageToken: page } : {}),
+          const data = await getJson(google, `/calendars/${encodeURIComponent(c.id)}/events`, {
+            singleEvents: 'true', maxResults: '500', timeMin: margin(range.from, -1), timeMax: margin(range.to, 2), ...(page ? { pageToken: page } : {}),
           })
           items.push(...((data.items ?? []) as ApiEvent[]))
           page = data.nextPageToken
@@ -276,15 +331,155 @@ async function events(req: Request, deps: GoogleDeps) {
   const unique = new Map(found.flat().map((e) => [`${e.uid}|${e.date}|${e.start}`, e]))
   return reply(200, {
     connected: true,
-    email: row.email,
+    email: google.email,
+    missions: !!google.missionCalendar,
     calendars: calendars.map((c) => ({ id: c.id, name: c.summaryOverride ?? c.summary ?? c.id, primary: !!c.primary, failed: failed.has(c.id) })),
     events: [...unique.values()].sort((a, b) => `${a.date}${a.start}${a.uid}`.localeCompare(`${b.date}${b.start}${b.uid}`)),
   })
 }
 
+// ---------- escrita das missões ----------
+
+export interface MissionEvent {
+  taskId: string
+  date: string
+  start: string
+  end: string
+  title: string
+  done: boolean
+  details: string
+}
+
+const isMission = (m: MissionEvent, from: string, to: string) =>
+  !!m && typeof m.taskId === 'string' && m.taskId.length <= 100 && typeof m.date === 'string' && DAY.test(m.date) && m.date >= from && m.date <= to &&
+  HHMM.test(m.start) && HHMM.test(m.end) && typeof m.title === 'string' && m.title.length <= 300 && typeof m.done === 'boolean' &&
+  typeof m.details === 'string' && m.details.length <= 500
+
+const sha = (value: string) => createHash('sha256').update(value).digest('hex')
+
+/** o id é o mesmo para a mesma missão no mesmo dia: reenviar atualiza em vez de duplicar */
+function toResource(uid: string, m: MissionEvent, timeZone: string) {
+  const resource = {
+    id: sha(`${uid}|${m.taskId}|${m.date}`),
+    status: 'confirmed',
+    summary: m.done ? `✓ ${m.title}` : m.title,
+    description: m.details,
+    start: { dateTime: `${m.date}T${m.start}:00`, timeZone },
+    // uma missão que termina à meia-noite acaba no dia seguinte
+    end: { dateTime: `${m.end > m.start ? m.date : nextDay(m.date)}T${m.end}:00`, timeZone },
+    // "livre": a missão não impede ninguém de marcar um compromisso por cima
+    transparency: 'transparent',
+    reminders: { useDefault: false },
+  }
+  return { ...resource, extendedProperties: { private: { planner: 'mission', date: m.date, hash: sha(JSON.stringify(resource)).slice(0, 16) } } }
+}
+
+async function findOrCreateCalendar(google: Session, timeZone: string): Promise<string> {
+  const found = (await calendarList(google)).find((c) => c.accessRole === 'owner' && c.description === MISSION_MARKER)
+  if (found) return found.id
+  const res = await google.call('/calendars', { method: 'POST', body: { summary: MISSION_CALENDAR, description: MISSION_MARKER, timeZone } })
+  if (!res.ok) throw new Error(`Google Agenda respondeu ${res.status}`)
+  return ((await res.json()) as { id: string }).id
+}
+
+interface Stored {
+  id: string
+  extendedProperties?: { private?: { date?: string; hash?: string } }
+}
+
+async function missions(req: Request, deps: GoogleDeps) {
+  const who = await authorize(req, deps)
+  if (who instanceof Response) return who
+
+  const body = await readBody<{ from?: unknown; to?: unknown; timeZone?: unknown; missions?: unknown; create?: unknown }>(req)
+  if (!body) return reply(400, { error: 'json' })
+  const { timeZone } = body
+  const from = body.from as string
+  const to = body.to as string
+  const list = body.missions as MissionEvent[]
+  if (!validRange(from, to, 14) || !validTimeZone(timeZone) || !Array.isArray(list) || list.length > 150 || !list.every((m) => isMission(m, from, to)))
+    return reply(400, { error: 'formato' })
+
+  const google = await session(deps, who.uid)
+  if (google instanceof Response) return google
+  const setCalendar = (id: string | null) => deps.query('update google_account set mission_calendar_id = $2 where user_id = $1', [who.uid, id])
+
+  try {
+    let calendar = google.missionCalendar
+    if (!calendar) {
+      // só cria a agenda quando a pessoa pediu
+      if (body.create !== true) return reply(200, { connected: true, enabled: false })
+      calendar = await findOrCreateCalendar(google, timeZone)
+      await setCalendar(calendar)
+    }
+    const path = `/calendars/${encodeURIComponent(calendar)}/events`
+    const res = await google.call(path, {
+      params: { privateExtendedProperty: 'planner=mission', singleEvents: 'true', maxResults: '500', timeMin: margin(from, -1), timeMax: margin(to, 2) },
+    })
+    if (res.status === 404 || res.status === 410) {
+      // apagada no Google: respeita e para de enviar
+      await setCalendar(null)
+      return reply(200, { connected: true, enabled: false, removed: true })
+    }
+    if (!res.ok) return reply(502, { error: 'google-fora' })
+    const existing = new Map(((await res.json()) as { items?: Stored[] }).items?.map((e) => [e.id, e]) ?? [])
+    const wanted = new Map(list.map((m) => toResource(who.uid, m, timeZone)).map((r) => [r.id, r]))
+
+    const count = { created: 0, updated: 0, deleted: 0, failed: 0 }
+    const jobs: (() => Promise<void>)[] = []
+    for (const resource of wanted.values()) {
+      const old = existing.get(resource.id)
+      if (old?.extendedProperties?.private?.hash === resource.extendedProperties.private.hash) continue
+      jobs.push(async () => {
+        const update = () => google.call(`${path}/${resource.id}`, { method: 'PUT', body: resource })
+        let result = old ? await update() : await google.call(path, { method: 'POST', body: resource })
+        // o id de um evento apagado continua reservado: atualizar traz ele de volta
+        if (!old && result.status === 409) result = await update()
+        if (!result.ok) count.failed++
+        else count[old ? 'updated' : 'created']++
+      })
+    }
+    for (const old of existing.values()) {
+      // só mexe nos dias enviados: o que já passou fica como histórico
+      const date = old.extendedProperties?.private?.date
+      if (wanted.has(old.id) || !date || date < from || date > to) continue
+      jobs.push(async () => {
+        const result = await google.call(`${path}/${old.id}`, { method: 'DELETE' })
+        if (result.ok || result.status === 404 || result.status === 410) count.deleted++
+        else count.failed++
+      })
+    }
+    for (let i = 0; i < jobs.length; i += 5) await Promise.all(jobs.slice(i, i + 5).map((job) => job().catch(() => void count.failed++)))
+    return reply(200, { connected: true, enabled: true, ...count })
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error)
+    return reply(502, { error: 'google-fora' })
+  }
+}
+
+/** apaga a agenda das missões; false se o Google não deixou */
+async function deleteCalendar(google: Session): Promise<boolean> {
+  if (!google.missionCalendar) return true
+  const res = await google.call(`/calendars/${encodeURIComponent(google.missionCalendar)}`, { method: 'DELETE' })
+  return res.ok || res.status === 404 || res.status === 410
+}
+
+async function missionsOff(req: Request, deps: GoogleDeps) {
+  const who = await authorize(req, deps)
+  if (who instanceof Response) return who
+  const google = await session(deps, who.uid)
+  if (google instanceof Response) return google
+  if (!(await deleteCalendar(google).catch(() => false))) return reply(502, { error: 'google-fora' })
+  await deps.query('update google_account set mission_calendar_id = null where user_id = $1', [who.uid])
+  return reply(200, { connected: true, enabled: false })
+}
+
 async function disconnect(req: Request, deps: GoogleDeps) {
   const who = await authorize(req, deps)
   if (who instanceof Response) return who
+  const google = await session(deps, who.uid)
+  // a agenda das missões sai junto; se o Google falhar, desconecta assim mesmo
+  if (!(google instanceof Response)) await deleteCalendar(google).catch(() => false)
   const [row] = await deps.query('delete from google_account where user_id = $1 returning refresh_token', [who.uid])
   if (row) {
     try {
@@ -302,6 +497,8 @@ export async function handleGoogle(req: Request, deps: GoogleDeps): Promise<Resp
   if (req.method !== 'POST') return reply(405, { error: 'metodo' })
   if (action === 'connect') return connect(req, deps)
   if (action === 'events') return events(req, deps)
+  if (action === 'missions') return missions(req, deps)
+  if (action === 'missions-off') return missionsOff(req, deps)
   if (action === 'disconnect') return disconnect(req, deps)
   return reply(404, { error: 'rota' })
 }

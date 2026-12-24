@@ -1,3 +1,4 @@
+import { calendarMissions } from './missions'
 import { describe, expect, it } from 'vitest'
 import { applyImport, parseImport } from './claudeImport'
 import { BUDGETS, planAhead, planDay } from './engine'
@@ -117,5 +118,17 @@ describe('importação do Claude', () => {
   it('explica o que há de errado', () => {
     expect(() => parseImport('oi')).toThrow(/JSON/)
     expect(() => parseImport('{"a":1}')).toThrow(/tipo/)
+  })
+})
+
+describe('missões para a agenda', () => {
+  it('leva só as que têm horário, e desvia dos compromissos', () => {
+    const data = demoData('2026-03-09')
+    const busy = { ...data, events: [{ id: 'g', title: 'Plantão', date: '2026-03-09', start: '07:00', end: '18:00', source: 'google' as const }] }
+    const list = calendarMissions(busy, '2026-03-09')
+    expect(list.length).toBeGreaterThan(0)
+    expect(list.every((m) => m.start && m.end && m.date >= '2026-03-09' && m.date <= '2026-03-15')).toBe(true)
+    expect(list.filter((m) => m.date === '2026-03-09' && m.start < '18:00' && m.end > '07:00' && m.end !== '00:00')).toEqual([])
+    expect(new Set(list.map((m) => `${m.taskId}|${m.date}`)).size).toBe(list.length)
   })
 })

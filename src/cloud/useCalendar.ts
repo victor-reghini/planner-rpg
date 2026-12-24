@@ -1,6 +1,7 @@
 // Google Agenda: os compromissos ficam num cache do aparelho e entram só no cálculo do dia.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { addDays } from '../domain/dates'
+import { calendarMissions } from '../domain/missions'
 import type { CalEvent } from '../domain/types'
 import type { Store } from '../store/useStore'
 import type { Cloud } from './useCloud'
@@ -24,6 +25,9 @@ interface Cache {
   calendars: GoogleCalendar[]
   events: CalEvent[]
   error?: string
+  /** as missões estão sendo enviadas para a agenda Planner RPG */
+  missions?: boolean
+  sent?: { at: number; count: number }
 }
 
 const MESSAGES: Record<string, string> = {
@@ -104,6 +108,8 @@ export function useCalendar({ data, today, setExternal }: Store, cloud: Cloud) {
         ...base,
         connected: !!body.connected,
         email: body.email,
+        missions: !!body.missions,
+        sent: known?.sent,
         calendars: body.calendars ?? [],
         events: ((body.events ?? []) as (Omit<CalEvent, 'id' | 'source'> & { uid: string })[]).map(({ uid, ...e }) => ({ ...e, id: `g:${uid}:${e.date}:${e.start}`, source: 'google' })),
       }
@@ -142,8 +148,53 @@ export function useCalendar({ data, today, setExternal }: Store, cloud: Cloud) {
     // `loading` na lista: uma agenda desmarcada durante outra leitura vale em seguida
   }, [cloud.user?.uid, skip, today, loading])
 
+  // ---------- missões na agenda ----------
+
+  const account = cache && cache.uid === cloud.user?.uid ? cache : null
+  /** só escreve com os dados em dia com a nuvem e a agenda lida, para não planejar em cima de um compromisso */
+  const ready = !!account?.connected && !account.error && account.skip === skip && !loading && !data.isDemo && cloud.status === 'salvo'
+  const planned = useMemo(
+    () => (ready ? calendarMissions({ ...data, events: [...data.events, ...account!.events] }, today) : []),
+    [ready, data, account?.events, today],
+  )
+  const signature = `${cloud.user?.uid}|${today}|${JSON.stringify(planned)}`
+  const sent = useRef('')
+  const sending = useRef(false)
+  const [tick, setTick] = useState(0)
+  const [busy, setBusy] = useState(false)
+
+  const send = async (create: boolean) => {
+    if (sending.current) return
+    sending.current = true
+    setBusy(true)
+    const body = await post('missions', { from: today, to: addDays(today, 6), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, missions: planned, create }).finally(() => {
+      sending.current = false
+      setBusy(false)
+    })
+    if (!body.connected) return void refresh(true)
+    if (body.removed) setMessage('A agenda Planner RPG foi apagada no Google, então parei de enviar as missões.')
+    if (body.failed) setMessage('Algumas missões não foram para a agenda. Tento de novo depois.')
+    else {
+      sent.current = signature
+      setMessage('')
+    }
+    setCache((c) => c && { ...c, missions: !!body.enabled, sent: body.enabled && !body.failed ? { at: Date.now(), count: planned.length } : c.sent })
+  }
+
+  // tenta de novo de tempos em tempos o que falhou
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), 60_000)
+    return () => clearInterval(id)
+  }, [])
+
+  // reenvia um pouco depois da última mudança no plano
+  useEffect(() => {
+    if (!ready || !account?.missions || signature === sent.current) return
+    const id = setTimeout(() => act(() => send(false)), 4000)
+    return () => clearTimeout(id)
+  }, [ready, account?.missions, signature, tick])
+
   const act = async (run: () => Promise<void>) => {
-    setMessage('')
     try {
       await run()
     } catch (e) {
@@ -157,13 +208,32 @@ export function useCalendar({ data, today, setExternal }: Store, cloud: Cloud) {
     loading,
     message,
     /** null enquanto ainda não perguntou ao servidor */
-    account: cache && cache.uid === cloud.user?.uid ? cache : null,
+    account,
+    /** dá para enviar as missões agora */
+    ready,
+    busy,
     refresh: () => refresh(true),
-    connect: () => act(async () => location.assign((await post('connect', {})).url)),
+    connect: () => {
+      setMessage('')
+      return act(async () => location.assign((await post('connect', {})).url))
+    },
+    startMissions: () => {
+      setMessage('')
+      return act(() => send(true))
+    },
+    stopMissions: () =>
+      act(async () => {
+        await post('missions-off', {})
+        sent.current = ''
+        setMessage('')
+        setCache((c) => c && { ...c, missions: false, sent: undefined })
+      }),
     disconnect: () =>
       act(async () => {
         await post('disconnect', {})
-        setCache((c) => c && { ...c, connected: false, calendars: [], events: [], email: undefined })
+        sent.current = ''
+        setMessage('')
+        setCache((c) => c && { ...c, connected: false, missions: false, sent: undefined, calendars: [], events: [], email: undefined })
       }),
   }
 }

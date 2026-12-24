@@ -23,7 +23,7 @@ export function Calendars({ store, calendar }: { store: Store; calendar: Calenda
         <p className="muted">Verificando a conexão…</p>
       ) : !account.connected ? (
         <>
-          <p className="muted">Seus compromissos entram no planejamento do dia. A permissão inclui leitura e escrita, para as missões poderem ir para a agenda numa próxima versão.</p>
+          <p className="muted">Seus compromissos entram no planejamento do dia, e você pode enviar as missões para a agenda.</p>
           {account.error && <p className="warn-text">{account.error}</p>}
           <button className="btn" onClick={calendar.connect}>Conectar Google Agenda</button>
           <p className="meta">Se o Google avisar que o app não foi verificado, toque em “Avançado” e continue.</p>
@@ -42,12 +42,34 @@ export function Calendars({ store, calendar }: { store: Store; calendar: Calenda
             </label>
           ))}
           <button className="btn ghost" onClick={calendar.refresh} disabled={calendar.loading}>{calendar.loading ? 'Atualizando…' : 'Atualizar agora'}</button>
+          <h3>Missões na agenda</h3>
+          {account.missions ? (
+            <>
+              <span className="meta">
+                {account.sent
+                  ? `${account.sent.count} ${account.sent.count === 1 ? 'missão' : 'missões'} dos próximos 7 dias na agenda Planner RPG. Enviadas em ${ago(account.sent.at)}.`
+                  : 'Enviando para a agenda Planner RPG…'}
+              </span>
+              <ConfirmButton confirm="Apagar a agenda Planner RPG?" onConfirm={calendar.stopMissions}>Parar de enviar as missões</ConfirmButton>
+            </>
+          ) : data.isDemo ? (
+            <p className="meta">Para enviar as missões, saia dos dados de exemplo em “Começar do zero”.</p>
+          ) : (
+            <>
+              <p className="meta">Cria uma agenda separada, “Planner RPG”, e mantém nela as missões dos próximos 7 dias.</p>
+              <button className="btn" onClick={calendar.startMissions} disabled={!calendar.ready || calendar.busy}>
+                {calendar.busy ? 'Enviando…' : 'Enviar missões para a agenda'}
+              </button>
+            </>
+          )}
           {imported > 0 && (
             <ConfirmButton confirm={`Remover ${imported} importados?`} onConfirm={() => update((d) => ({ ...d, events: d.events.filter((e) => e.source !== 'ics') }))}>
               Remover os importados de arquivo (evita repetição)
             </ConfirmButton>
           )}
-          <ConfirmButton confirm="Desconectar a agenda?" onConfirm={calendar.disconnect}>Desconectar</ConfirmButton>
+          <ConfirmButton confirm={account.missions ? 'Desconectar e apagar a agenda Planner RPG?' : 'Desconectar a agenda?'} onConfirm={calendar.disconnect}>
+            Desconectar
+          </ConfirmButton>
         </>
       )}
     </section>

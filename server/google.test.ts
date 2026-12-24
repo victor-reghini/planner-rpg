@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CALENDAR_SCOPES, ensureGoogleSchema, handleGoogle, makeState, open, readState, seal, toEvents, type GoogleDeps } from './google'
+import { CALENDAR_SCOPES, ensureGoogleSchema, handleGoogle, MISSION_MARKER, makeState, open, readState, seal, toEvents, type GoogleDeps } from './google'
 
 const ORIGIN = 'https://planner.exemplo'
 const idToken = (email: string) => `x.${Buffer.from(JSON.stringify({ email, email_verified: true })).toString('base64url')}.y`
@@ -8,12 +8,15 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 let deps: GoogleDeps
 let google: { account: string; scope: string; revoked: boolean; calls: string[] }
+/** a agenda das missões no Google de mentira; apagar um evento reserva o id */
+let planner: { exists: boolean; events: Map<string, any> }
 
 beforeEach(async () => {
   const db = new PGlite()
   const query: GoogleDeps['query'] = async (text, params) => (await db.query<Record<string, unknown>>(text, params)).rows
   await ensureGoogleSchema(query)
   google = { account: 'ana@exemplo.com', scope: ['openid', 'email', ...CALENDAR_SCOPES].join(' '), revoked: false, calls: [] }
+  planner = { exists: false, events: new Map() }
   const fake = vi.fn(async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input))
     google.calls.push(url.pathname)
@@ -23,7 +26,30 @@ beforeEach(async () => {
       return google.revoked ? json({ error: 'invalid_grant' }, 400) : json({ access_token: 'acesso' })
     }
     if (url.pathname === '/revoke') return json({})
-    if (url.pathname.endsWith('/calendarList')) return json({ items: [{ id: 'feriados', summary: 'Feriados', selected: true }, { id: 'ana', summary: 'Ana', primary: true }, { id: 'oculta', summary: 'Oculta' }] })
+    const method = init?.method ?? 'GET'
+    const mine = planner.exists ? [{ id: 'rpg', summary: 'Planner RPG', description: MISSION_MARKER, accessRole: 'owner', selected: true }] : []
+    if (url.pathname.endsWith('/calendarList')) return json({ items: [{ id: 'feriados', summary: 'Feriados', selected: true }, { id: 'ana', summary: 'Ana', primary: true }, { id: 'oculta', summary: 'Oculta' }, ...mine] })
+    if (url.pathname.endsWith('/calendars') && method === 'POST') {
+      planner.exists = true
+      return json({ id: 'rpg' })
+    }
+    if (url.pathname.endsWith('/calendars/rpg')) {
+      planner = { exists: false, events: new Map() }
+      return new Response(null, { status: 204 })
+    }
+    const [, eventId] = url.pathname.match(/\/calendars\/rpg\/events\/?(.*)$/) ?? []
+    if (eventId !== undefined) {
+      if (!planner.exists) return json({}, 404)
+      if (method === 'GET') return json({ items: [...planner.events.values()].filter((e) => e.status !== 'cancelled') })
+      if (method === 'DELETE') {
+        planner.events.get(eventId).status = 'cancelled'
+        return new Response(null, { status: 204 })
+      }
+      const resource = JSON.parse(String(init!.body))
+      if (method === 'POST' && planner.events.has(resource.id)) return json({}, 409)
+      planner.events.set(resource.id, resource)
+      return json(resource)
+    }
     if (url.pathname.includes('/feriados/')) return json({}, 403)
     return json({ items: [{ id: '1', summary: 'Reunião', start: { dateTime: '2026-03-10T13:00:00Z' }, end: { dateTime: '2026-03-10T14:00:00Z' } }] })
   })
@@ -107,5 +133,47 @@ describe('conexão com o Google Agenda', () => {
       '2026-03-12 00:00-23:59 Viagem',
       '2026-03-13 00:00-23:59 Viagem',
     ])
+  })
+
+  it('mantém as missões numa agenda própria, sem duplicar, e não as lê como compromisso', async () => {
+    await authorizeAt()
+    const mission = (taskId: string, extra = {}) => ({ taskId, date: '2026-03-10', start: '08:00', end: '08:30', title: taskId, done: false, details: 'd', ...extra })
+    const send = async (missions: unknown[], create = false) =>
+      (await post('missions', 'ana', { from: '2026-03-10', to: '2026-03-16', timeZone: 'America/Sao_Paulo', missions, create })).json()
+    const live = () => [...planner.events.values()].filter((e) => e.status !== 'cancelled').map((e) => e.summary).sort()
+
+    // sem a pessoa pedir, nada é criado
+    expect(await send([mission('ler')])).toEqual({ connected: true, enabled: false })
+    expect(planner.exists).toBe(false)
+
+    expect(await send([mission('ler'), mission('correr', { start: '23:30', end: '00:00' })], true)).toMatchObject({ enabled: true, created: 2 })
+    expect([...planner.events.values()].find((e) => e.summary === 'correr').end.dateTime).toBe('2026-03-11T00:00:00')
+    expect((await events()).missions).toBe(true)
+    expect((await events()).calendars.map((c: { id: string }) => c.id)).toEqual(['ana', 'feriados'])
+
+    expect(await send([mission('ler'), mission('correr', { start: '23:30', end: '00:00' })])).toMatchObject({ created: 0, updated: 0, deleted: 0 })
+    expect(await send([mission('ler', { done: true })])).toMatchObject({ updated: 1, deleted: 1 })
+    expect(live()).toEqual(['✓ ler'])
+    // uma missão que volta reaproveita o id apagado
+    expect(await send([mission('ler', { done: true }), mission('correr')])).toMatchObject({ created: 1, failed: 0 })
+    expect(live()).toEqual(['correr', '✓ ler'])
+    expect((await post('missions', 'ana', { from: '2026-03-10', to: '2026-03-16', timeZone: 'UTC', missions: [mission('x', { date: '2026-04-01' })] })).status).toBe(400)
+  })
+
+  it('para de enviar quando pedem, ou quando a agenda é apagada no Google', async () => {
+    await authorizeAt()
+    const send = async (create = false) => (await post('missions', 'ana', { from: '2026-03-10', to: '2026-03-16', timeZone: 'UTC', missions: [], create })).json()
+    await send(true)
+    planner.exists = false
+    expect(await send()).toEqual({ connected: true, enabled: false, removed: true })
+    expect((await events()).missions).toBe(false)
+
+    await send(true)
+    expect(await (await post('missions-off')).json()).toEqual({ connected: true, enabled: false })
+    expect(planner.exists).toBe(false)
+
+    await send(true)
+    await post('disconnect')
+    expect(planner.exists).toBe(false)
   })
 })

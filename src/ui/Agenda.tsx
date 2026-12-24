@@ -65,7 +65,7 @@ export function Agenda({ store, calendar }: { store: Store; calendar: Calendar }
               </span>
               <Meter value={p.busyMinutes} max={600} label="Tempo ocupado" />
               <span className="meta">
-                {p.busyMinutes ? `${formatDuration(p.busyMinutes)} na agenda` : 'Agenda livre'} · {p.missions.length} missões previstas
+                {p.busyMinutes ? `${formatDuration(p.busyMinutes)} na agenda` : 'Agenda livre'} · {p.missions.length} {p.missions.length === 1 ? 'missão prevista' : 'missões previstas'}
               </span>
             </button>
             {open === p.date && (

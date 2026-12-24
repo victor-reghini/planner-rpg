@@ -4,6 +4,16 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.7.0] - 2026-12-24
+
+### Adicionado
+- Missões no Google Agenda: o botão **Enviar missões para a agenda** cria a agenda separada
+  **Planner RPG** e mantém nela as missões com horário dos próximos 7 dias, marcando as concluídas.
+- **Parar de enviar** e **Desconectar** apagam essa agenda.
+
+### Corrigido
+- Plural de "1 missão prevista" na tela Agenda.
+
 ## [0.6.0] - 2026-12-24
 
 ### Adicionado

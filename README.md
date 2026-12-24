@@ -4,7 +4,7 @@ Planner anual no estilo RPG: um planner, habit tracker e life tracker em que o d
 funciona como um jogo. Suas tarefas e objetivos viram missões diárias, ajustadas à sua agenda.
 
 - **App:** https://planner-rpg.netlify.app
-- **Versão:** 0.6.0 ([histórico de alterações](CHANGELOG.md))
+- **Versão:** 0.7.0 ([histórico de alterações](CHANGELOG.md))
 - **Estado:** protótipo em evolução, um módulo por vez ([roadmap](docs/ROADMAP.md))
 
 ## O que o app faz
@@ -29,7 +29,8 @@ Hábitos ligados a um módulo (água, treino, leitura e outros) se concluem sozi
 1. Abra o app. O primeiro acesso mostra dados de exemplo; toque em **Começar do zero**.
 2. Cadastre tarefas e objetivos em **Plano** e compromissos em **Agenda**.
 3. Para usar em mais de um aparelho, entre com Google em **Herói → Conta**.
-4. Com login, toque em **Agenda → Conectar Google Agenda** e autorize o acesso.
+4. Com login, toque em **Agenda → Conectar Google Agenda** e autorize o acesso. Depois, se quiser ver as
+   missões no calendário, toque em **Enviar missões para a agenda**.
 5. No celular, use "Adicionar à tela de início". Ainda não há uso offline do site.
 
 Sem login, os dados ficam só no navegador; faça backup em **Herói**. Com login, só os e-mails
@@ -67,6 +68,8 @@ graph LR
   revisão antiga é recusada, e o app pergunta qual versão manter.
 - Os compromissos do Google ficam num cache do aparelho, fora do documento salvo. O token de acesso
   fica cifrado no banco e não chega ao navegador.
+- As missões vão para uma agenda própria, "Planner RPG", que o app não lê como compromisso. Elas são
+  atualizadas enquanto o app está aberto, e edições feitas nessa agenda podem ser sobrescritas.
 
 ### Estrutura
 

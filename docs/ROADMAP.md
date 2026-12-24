@@ -13,7 +13,8 @@ Um módulo por vez.
 - [ ] **2.1:** tabelas por módulo e mesclagem item a item entre aparelhos.
 - [x] **3. Agenda:** conexão com o Google Agenda por OAuth, com permissão de leitura e escrita, e
   leitura automática.
-- [ ] **3.1:** escrever as missões na agenda.
+- [x] **3.1:** escrever as missões numa agenda separada do Google.
+- [ ] **3.2:** atualizar as missões na agenda com o app fechado, e lembretes opcionais.
 - [ ] **4. Claude:** conector MCP com OAuth.
 - [ ] **5. Finanças:** importação OFX/CSV e Open Finance, saldo por conta, relatórios por mês,
   orçamento por categoria também no cartão, avisos de vencimento por notificação.
