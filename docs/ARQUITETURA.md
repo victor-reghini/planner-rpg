@@ -42,7 +42,7 @@ Netlify Function /mcp ◀── Claude (conector personalizado)
    | normal | 4h a 7h | até 4 | até 180 |
    | corrido | 7h ou mais | até 2 | até 60 |
 
-   Menos de 6h de sono ou energia 1 ou 2 baixa um nível.
+   Entram os compromissos do app e os do Google Agenda conectado. Menos de 6h de sono ou energia 1 ou 2 baixa um nível.
 3. Pontua cada tarefa devida por prioridade, prazo, meta semanal, atraso do objetivo e área esquecida há 3 dias.
 4. Encaixa as melhores nos horários livres. O que não cabe aparece em "Ficaram para depois".
 

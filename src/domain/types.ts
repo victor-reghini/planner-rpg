@@ -62,7 +62,13 @@ export interface CalEvent {
   allDay?: boolean
   /** repetição semanal a partir de `date` */
   weekdays?: number[]
-  source: 'manual' | 'ics' | 'exemplo'
+  source: 'manual' | 'ics' | 'exemplo' | 'google'
+}
+
+/** agenda externa lida pelo endereço secreto no formato iCal */
+export interface CalendarFeed {
+  id: string
+  url: string
 }
 
 export interface Completion {
@@ -312,6 +318,7 @@ export interface AppData {
   debts: Debt[]
   challenges: Challenge[]
   shopping: ShoppingItem[]
+  calendars: CalendarFeed[]
 }
 
 export interface CheckIn {

@@ -19,7 +19,7 @@ type Row = { at: string; mission: Mission } | { at: string; event: CalEvent }
 
 export function Today({ store, go }: { store: Store; go: () => void }) {
   const { data, today, toggleMission } = store
-  const plan = planDay(data, today)
+  const plan = planDay(store.planData, today)
   const done = plan.missions.filter((m) => m.done).length + plan.habits.filter((h) => h.done).length
   const total = plan.missions.length + plan.habits.length
   const due = dueSoon(data, today)

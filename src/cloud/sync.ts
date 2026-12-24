@@ -38,9 +38,14 @@ export const stable = (value: unknown): string =>
     v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v,
   )
 
+/** campos criados depois da sincronização: vazios, não contam como mudança em quem já tinha os dados */
+const ADDED_LATER = ['calendars'] as const
+
 export function hash(data: AppData): string {
   let h = 0x811c9dc5
-  const text = stable(data)
+  const copy: Partial<AppData> = { ...data }
+  for (const key of ADDED_LATER) if (!copy[key]?.length) delete copy[key]
+  const text = stable(copy)
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
   return `${text.length}:${(h >>> 0).toString(36)}`
 }

@@ -11,7 +11,8 @@ Um módulo por vez.
 - [x] **2. Contas e dados:** login com Google, API em Netlify Functions e sincronização com o Neon
   ([configuração](NUVEM.md)).
 - [ ] **2.1:** tabelas por módulo e mesclagem item a item entre aparelhos.
-- [ ] **3. Agenda:** Google Agenda via OAuth, sincronização automática, escrever missões na agenda.
+- [x] **3. Agenda:** leitura automática do Google Agenda pelo endereço iCal.
+- [ ] **3.1:** escrever as missões na agenda (OAuth).
 - [ ] **4. Claude:** conector MCP com OAuth.
 - [ ] **5. Finanças:** importação OFX/CSV e Open Finance, saldo por conta, relatórios por mês,
   orçamento por categoria também no cartão, avisos de vencimento por notificação.

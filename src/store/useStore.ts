@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toKey } from '../domain/dates'
 import { REWARD_BY_DIFFICULTY } from '../domain/game'
 import { syncHabits } from '../domain/habits'
 import { demoData } from '../domain/seed'
-import type { AppData, Task } from '../domain/types'
+import type { AppData, CalEvent, Task } from '../domain/types'
 import { localRepository, STORAGE_KEY } from './storage'
 
 export const makeId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
@@ -30,6 +30,9 @@ export function useStore() {
     return syncHabits(localRepository.load() ?? demoData(now), now)
   })
   const [saved, setSaved] = useState(true)
+  /** compromissos de agendas externas: ficam fora dos dados salvos e da nuvem */
+  const [external, setExternal] = useState<CalEvent[]>([])
+  const planData = useMemo(() => (external.length ? { ...data, events: [...data.events, ...external] } : data), [data, external])
 
   useEffect(() => setSaved(localRepository.save(data)), [data])
 
@@ -65,7 +68,7 @@ export function useStore() {
     [today, update],
   )
 
-  return { data, today, saved, update, toggleMission }
+  return { data, planData, setExternal, today, saved, update, toggleMission }
 }
 
 export type Store = ReturnType<typeof useStore>

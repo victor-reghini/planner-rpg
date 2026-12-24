@@ -4,6 +4,16 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.5.0] - 2026-12-24
+
+### Adicionado
+- Sincronização automática com o Google Agenda pelo endereço secreto no formato iCal (só leitura),
+  com várias agendas, repetições e exceções. Os compromissos entram no cálculo da carga do dia.
+- Função `/api/calendar`, que exige login e só lê endereços iCal do Google.
+
+### Corrigido
+- Um campo novo nos dados podia causar um falso conflito de sincronização em aparelho desatualizado.
+
 ## [0.4.0] - 2026-12-24
 
 ### Adicionado

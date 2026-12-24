@@ -30,9 +30,8 @@ export function isAllowed(who: Identity, allowed: string): boolean {
   return who.emailVerified && !!who.email && list.includes(who.email.toLowerCase())
 }
 
-export async function handle(req: Request, deps: Deps): Promise<Response> {
-  if (req.method !== 'GET' && req.method !== 'PUT') return reply(405, { error: 'metodo' })
-
+/** quem está chamando, ou a resposta de recusa */
+export async function authorize(req: Request, deps: Pick<Deps, 'verify' | 'allowed'>): Promise<Identity | Response> {
   const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1]
   if (!token) return reply(401, { error: 'sem-login' })
   let who: Identity
@@ -41,7 +40,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   } catch {
     return reply(401, { error: 'sessao-invalida' })
   }
-  if (!isAllowed(who, deps.allowed)) return reply(403, { error: 'nao-liberado' })
+  return isAllowed(who, deps.allowed) ? who : reply(403, { error: 'nao-liberado' })
+}
+
+export async function handle(req: Request, deps: Deps): Promise<Response> {
+  if (req.method !== 'GET' && req.method !== 'PUT') return reply(405, { error: 'metodo' })
+
+  const who = await authorize(req, deps)
+  if (who instanceof Response) return who
 
   if (req.method === 'GET') {
     const [row] = await deps.query('select data, revision from app_state where user_id = $1', [who.uid])

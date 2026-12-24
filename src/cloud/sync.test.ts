@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoData, emptyData } from '../domain/seed'
 import type { AppData } from '../domain/types'
-import { ApiError, createSync, type Api, type Meta, type Status } from './sync'
+import { ApiError, createSync, hash, type Api, type Meta, type Status } from './sync'
 
 const named = (name: string): AppData => ({ ...emptyData(), settings: { ...emptyData().settings, name } })
 
@@ -112,6 +112,13 @@ describe('sincronização', () => {
     state.down = false
     await phone.sync.sync(true)
     expect([state.data?.settings.name, phone.status]).toEqual(['offline', 'salvo'])
+  })
+
+  it('um campo novo e vazio não conta como mudança de quem já tinha os dados', () => {
+    const { calendars, ...before } = named('Ana')
+    expect(hash(named('Ana'))).toBe(hash(before as AppData))
+    expect(hash({ ...named('Ana'), calendars: [{ id: 'a', url: 'u' }] })).not.toBe(hash(before as AppData))
+    expect(calendars).toEqual([])
   })
 
   it('mostra o motivo quando o servidor recusa', async () => {

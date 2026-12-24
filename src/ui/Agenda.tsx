@@ -3,15 +3,17 @@ import { addDays, formatDay, formatDuration, weekday } from '../domain/dates'
 import { planAhead } from '../domain/engine'
 import { commitments, money } from '../domain/finance'
 import { parseIcs } from '../domain/ics'
+import type { Calendar } from '../cloud/useCalendar'
+import { Calendars } from './Calendars'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, LoadChip, Meter, Sheet } from './components'
 
-export function Agenda({ store }: { store: Store }) {
+export function Agenda({ store, calendar }: { store: Store; calendar: Calendar }) {
   const { data, today, update } = store
   const [open, setOpen] = useState(today)
   const [adding, setAdding] = useState(false)
   const [message, setMessage] = useState('')
-  const plans = planAhead(data, today, 7)
+  const plans = planAhead(store.planData, today, 7)
 
   const importFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.target
@@ -71,12 +73,16 @@ export function Agenda({ store }: { store: Store }) {
                 {p.events.map((e) => (
                   <li key={e.id}>
                     <span><time>{e.allDay ? 'dia todo' : `${e.start}–${e.end}`}</time> {e.title}</span>
-                    <ConfirmButton
-                      confirm={e.weekdays ? 'Excluir série?' : 'Excluir?'}
-                      onConfirm={() => update((d) => ({ ...d, events: d.events.filter((x) => x.id !== e.id) }))}
-                    >
-                      Excluir
-                    </ConfirmButton>
+                    {e.source === 'google' ? (
+                      <span className="meta">Google</span>
+                    ) : (
+                      <ConfirmButton
+                        confirm={e.weekdays ? 'Excluir série?' : 'Excluir?'}
+                        onConfirm={() => update((d) => ({ ...d, events: d.events.filter((x) => x.id !== e.id) }))}
+                      >
+                        Excluir
+                      </ConfirmButton>
+                    )}
                   </li>
                 ))}
                 {commitments(data, p.date.slice(0, 7)).filter((c) => c.due === p.date && !c.paid).map((c) => (
@@ -93,8 +99,10 @@ export function Agenda({ store }: { store: Store }) {
         ))}
       </ul>
 
+      <Calendars store={store} calendar={calendar} />
+
       <section className="panel">
-        <h2>Importar sua agenda</h2>
+        <h2>Importar um arquivo</h2>
         <p className="muted">
           Exporte o calendário em formato .ics (no Google Agenda pelo computador: Configurações → Importar e exportar) e escolha o arquivo.
           Importar de novo substitui a importação anterior.

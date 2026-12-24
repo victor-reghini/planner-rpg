@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { emptyData } from './domain/seed'
 import { coinBalance, levelFor, rankTitle, streak, totalXp } from './domain/game'
+import { useCalendar } from './cloud/useCalendar'
 import { useCloud } from './cloud/useCloud'
 import { useStore } from './store/useStore'
 import { Account, ConflictBanner } from './ui/Account'
@@ -37,6 +38,7 @@ const readRoute = (): Route => {
 export function App() {
   const store = useStore()
   const cloud = useCloud(store)
+  const calendar = useCalendar(store, cloud)
   const { data, today, saved } = store
   const [route, setRoute] = useState<Route>(readRoute)
 
@@ -97,7 +99,7 @@ export function App() {
         )}
         {route === 'hoje' && <Today store={store} go={() => go('plano')} />}
         {route === 'plano' && <Plan store={store} />}
-        {route === 'agenda' && <Agenda store={store} />}
+        {route === 'agenda' && <Agenda store={store} calendar={calendar} />}
         {route === 'vida' && <Modules store={store} />}
         {route === 'heroi' && <Hero store={store} account={<Account cloud={cloud} demo={data.isDemo} />} signedIn={!!cloud.user} />}
         {Page && <Page store={store} />}
