@@ -4,6 +4,18 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.8.0] - 2026-12-24
+
+### Adicionado
+- Importação de extrato de conta em **OFX** e **CSV**, com prévia, categorias automáticas, sem repetir
+  linhas já importadas, aproveitando lançamentos feitos à mão e dando baixa em contas a pagar.
+- **Contas bancárias** com saldo, informado pelo banco (OFX) ou por você.
+- Aba **Relatório**: entradas, saídas e saldo do mês, últimos 6 meses e gastos por categoria.
+- Edição de lançamentos e extrato navegável por mês.
+
+### Alterado
+- A categoria **transferência** (aplicações e resgates) não conta como gasto nem renda.
+
 ## [0.7.0] - 2026-12-24
 
 ### Adicionado

@@ -51,6 +51,7 @@ export function emptyData(): AppData {
     challenges: [],
     shopping: [],
     skippedCalendars: [],
+    accounts: [],
   }
 }
 

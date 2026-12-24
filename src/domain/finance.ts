@@ -1,6 +1,9 @@
 import { addDays, diffDays, fromKey, toKey } from './dates'
 import type { AppData, Card, CardPurchase, Debt } from './types'
 
+/** dinheiro que só muda de lugar: não é gasto nem renda */
+export const TRANSFER = 'transferência'
+
 export const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 export const addMonths = (month: string, n: number): string => {
@@ -97,7 +100,8 @@ export function togglePaid(data: AppData, item: Commitment, today: string, id: s
     return {
       ...data,
       payments: data.payments.filter((p) => p !== payment),
-      transactions: data.transactions.filter((t) => t.id !== payment.txId),
+      // lançamento vindo do extrato aconteceu de verdade: só perde o vínculo
+      transactions: data.transactions.filter((t) => t.id !== payment.txId || t.importId),
     }
   return {
     ...data,
@@ -114,7 +118,7 @@ export function dueSoon(data: AppData, today: string, days = 3): Commitment[] {
 }
 
 export function monthSummary(data: AppData, month: string) {
-  const tx = data.transactions.filter((t) => t.date.startsWith(month))
+  const tx = data.transactions.filter((t) => t.date.startsWith(month) && t.category !== TRANSFER)
   const spent = -tx.filter((t) => t.amount < 0).reduce((s, t) => s + t.amount, 0)
   const received = tx.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0)
   const income = Math.max(data.settings.monthlyIncome, received)
@@ -128,7 +132,7 @@ export function monthSummary(data: AppData, month: string) {
 
 /** média mensal do gasto avulso (fora contas e faturas) nos 3 meses anteriores */
 function variableSpending(data: AppData, month: string): number {
-  const fixed = new Set(data.payments.map((p) => p.txId))
+  const fixed = new Set([...data.payments.map((p) => p.txId), ...data.transactions.filter((t) => t.category === TRANSFER).map((t) => t.id)])
   const byMonth = [1, 2, 3]
     .map((n) => addMonths(month, -n))
     .map((m) => -data.transactions.filter((t) => t.date.startsWith(m) && t.amount < 0 && !fixed.has(t.id)).reduce((s, t) => s + t.amount, 0))

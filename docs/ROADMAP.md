@@ -16,8 +16,11 @@ Um módulo por vez.
 - [x] **3.1:** escrever as missões numa agenda separada do Google.
 - [ ] **3.2:** atualizar as missões na agenda com o app fechado, e lembretes opcionais.
 - [ ] **4. Claude:** conector MCP com OAuth.
-- [ ] **5. Finanças:** importação OFX/CSV e Open Finance, saldo por conta, relatórios por mês,
-  orçamento por categoria também no cartão, avisos de vencimento por notificação.
+- [ ] **5. Finanças:**
+  - [x] importação OFX/CSV, saldo por conta e relatórios por mês;
+  - [ ] importar fatura de cartão e separar a fatura por categoria no orçamento e no relatório;
+  - [ ] avisos de vencimento por notificação;
+  - [ ] Open Finance (exige um agregador contratado).
 - [ ] **6. Treino:** progressão de carga sugerida, planos de corrida por semanas, GPS ou importação
   do Strava, biblioteca de exercícios com instruções.
 - [ ] **7. Alimentação:** base completa (TACO, Open Food Facts), código de barras, receitas e refeições salvas.

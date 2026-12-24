@@ -75,3 +75,16 @@ desejo caro (espere 72 horas).
 - Não há saldo de conta bancária: o "livre no mês" parte da renda informada.
 - Alimentos e metas nutricionais são estimativas; a base tem cerca de 50 itens.
 - Na biblioteca não há busca de livros online nem capas reais.
+
+## Extrato bancário
+
+`domain/statement.ts` lê OFX e CSV no aparelho; o arquivo não é enviado a lugar nenhum, só os
+lançamentos importados entram no documento. `domain/ledger.ts` faz a conciliação:
+
+- cada linha ganha um identificador curto (banco, data e valor), que impede importar duas vezes;
+- um lançamento manual de mesmo valor, até 3 dias de distância, é confirmado em vez de duplicado;
+- uma saída de valor igual ao de uma conta em aberto, até 5 dias do vencimento, pode dar baixa nela;
+- o saldo é o informado num dia, mais os lançamentos posteriores da conta.
+
+O documento sincronizado tem limite de 1,5 MB, o que comporta alguns milhares de lançamentos. Separar
+em tabelas está no roadmap (2.1).

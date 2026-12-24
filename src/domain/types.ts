@@ -95,6 +95,16 @@ export interface Transaction {
   amount: number
   category: string
   description: string
+  accountId?: string
+  /** marca a linha do extrato que gerou ou confirmou o lançamento */
+  importId?: string
+}
+
+export interface Account {
+  id: string
+  name: string
+  /** saldo informado pelo banco ou pela pessoa num dia; `counted` são os lançamentos desse dia já incluídos */
+  anchor?: { balance: number; date: string; counted: string[] }
 }
 
 export interface Reward {
@@ -315,6 +325,7 @@ export interface AppData {
   shopping: ShoppingItem[]
   /** agendas do Google que não entram no planejamento */
   skippedCalendars: string[]
+  accounts: Account[]
 }
 
 export interface CheckIn {

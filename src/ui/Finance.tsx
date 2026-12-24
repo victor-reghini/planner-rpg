@@ -5,8 +5,11 @@ import type { Question } from '../domain/finance'
 import type { Settings } from '../domain/types'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, Meter, PageHead, Segmented, Sheet } from './components'
+import { accountBalance } from '../domain/ledger'
+import { Ledger } from './Ledger'
+import { Report } from './Report'
 
-type View = 'resumo' | 'posso' | 'contas' | 'cartao' | 'dividas' | 'extrato'
+type View = 'resumo' | 'posso' | 'contas' | 'cartao' | 'dividas' | 'extrato' | 'relatorio'
 
 const short = (d: string) => formatDay(d, { day: 'numeric', month: 'short' })
 const monthName = (m: string) => formatDay(`${m}-01`, { month: 'long', year: 'numeric' })
@@ -16,13 +19,14 @@ export function Finance({ store }: { store: Store }) {
   return (
     <>
       <PageHead title="Finanças" />
-      <Segmented value={view} onChange={setView} options={[['resumo', 'Resumo'], ['posso', 'Posso comprar?'], ['contas', 'Contas'], ['cartao', 'Cartão'], ['dividas', 'Dívidas'], ['extrato', 'Extrato']]} />
+      <Segmented value={view} onChange={setView} options={[['resumo', 'Resumo'], ['posso', 'Posso comprar?'], ['contas', 'Contas'], ['cartao', 'Cartão'], ['dividas', 'Dívidas'], ['extrato', 'Extrato'], ['relatorio', 'Relatório']]} />
       {view === 'resumo' && <Summary store={store} />}
       {view === 'posso' && <CanBuy store={store} />}
       {view === 'contas' && <Bills store={store} />}
       {view === 'cartao' && <Cards store={store} />}
       {view === 'dividas' && <Debts store={store} />}
       {view === 'extrato' && <Ledger store={store} />}
+      {view === 'relatorio' && <Report store={store} />}
     </>
   )
 }
@@ -49,6 +53,7 @@ function Summary({ store }: { store: Store }) {
   const { data, today, update } = store
   const month = today.slice(0, 7)
   const s = monthSummary(data, month)
+  const balances = data.accounts.map((a) => accountBalance(data, a)).filter((b): b is number => b !== null)
   const set = (key: keyof Settings, value: number) => update((d) => ({ ...d, settings: { ...d.settings, [key]: value } }))
   const categories = [...new Set([...Object.keys(data.categoryBudgets), ...Object.keys(s.byCategory)])].sort((a, b) => (s.byCategory[b] ?? 0) - (s.byCategory[a] ?? 0))
   const [editing, setEditing] = useState(false)
@@ -59,6 +64,7 @@ function Summary({ store }: { store: Store }) {
       <section className="panel">
         <h2>Livre em {formatDay(today, { month: 'long' })}</h2>
         <strong className={`big ${s.free < 0 ? 'warn-text' : ''}`}>{money(s.free)}</strong>
+        {balances.length > 0 && <span className="meta">Saldo nas contas: {money(balances.reduce((a, b) => a + b, 0))}</span>}
         {s.income > 0 && (
           <p className="per-day">
             {s.free > 0 ? <>Você pode gastar <strong>{money(perDay(s.free, today).value)} por dia</strong> nos próximos {perDay(s.free, today).days} dias.</> : 'O mês já passou do que entra. Segure os gastos.'}
@@ -349,58 +355,6 @@ function Cards({ store }: { store: Store }) {
             <Field label="Data" htmlFor="date"><input id="date" name="date" type="date" required defaultValue={today} /></Field>
             <Field label="Categoria" htmlFor="category"><input id="category" name="category" /></Field>
           </div>
-        </Sheet>
-      )}
-    </>
-  )
-}
-
-function Ledger({ store }: { store: Store }) {
-  const [open, setOpen] = useState(false)
-  const { data, today, update } = store
-  const recent = [...data.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40)
-
-  const remove = (id: string) =>
-    update((d) => ({ ...d, transactions: d.transactions.filter((x) => x.id !== id), payments: d.payments.filter((p) => p.txId !== id) }))
-
-  return (
-    <>
-      <button className="btn" onClick={() => setOpen(true)}>Novo lançamento</button>
-      {recent.length === 0 && <p className="empty">Nenhum lançamento ainda.</p>}
-      <ul className="list">
-        {recent.map((t) => (
-          <li key={t.id}>
-            <div>
-              <strong>{t.description || t.category}</strong>
-              <div className="meta">{short(t.date)} · {t.category}</div>
-            </div>
-            <span className="num">{money(t.amount)}</span>
-            <ConfirmButton confirm="Excluir?" onConfirm={() => remove(t.id)}>Excluir</ConfirmButton>
-          </li>
-        ))}
-      </ul>
-      {open && (
-        <Sheet
-          title="Novo lançamento"
-          onClose={() => setOpen(false)}
-          onSubmit={(f) => {
-            const value = Math.abs(Number(f.get('amount')))
-            update((d) => ({
-              ...d,
-              transactions: [...d.transactions, {
-                id: makeId(), date: String(f.get('date')), amount: f.get('type') === 'entrada' ? value : -value,
-                category: String(f.get('category')).trim().toLowerCase() || 'outros', description: String(f.get('description')).trim(),
-              }],
-            }))
-          }}
-        >
-          <div className="grid-2">
-            <Field label="Tipo" htmlFor="type"><select id="type" name="type" defaultValue="saida"><option value="saida">Despesa</option><option value="entrada">Entrada</option></select></Field>
-            <Field label="Valor (R$)" htmlFor="amount"><input id="amount" name="amount" type="number" min={0.01} step={0.01} required inputMode="decimal" autoFocus /></Field>
-            <Field label="Data" htmlFor="date"><input id="date" name="date" type="date" required defaultValue={today} /></Field>
-            <Field label="Categoria" htmlFor="category"><input id="category" name="category" placeholder="mercado" /></Field>
-          </div>
-          <Field label="Descrição" htmlFor="description"><input id="description" name="description" /></Field>
         </Sheet>
       )}
     </>
