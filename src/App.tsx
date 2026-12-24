@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { emptyData } from './domain/seed'
 import { coinBalance, levelFor, rankTitle, streak, totalXp } from './domain/game'
 import { useCalendar } from './cloud/useCalendar'
@@ -12,7 +12,6 @@ import { Body } from './ui/Body'
 import { Finance } from './ui/Finance'
 import { Hero } from './ui/Hero'
 import { Library } from './ui/Library'
-import { Modules } from './ui/Modules'
 import { Nutrition } from './ui/Nutrition'
 import { Training } from './ui/Training'
 import { Plan } from './ui/Plan'
@@ -22,17 +21,21 @@ const TABS = [
   { id: 'hoje', label: 'Hoje' },
   { id: 'plano', label: 'Plano' },
   { id: 'agenda', label: 'Agenda' },
-  { id: 'vida', label: 'Vida' },
+  { id: 'financas', label: 'Finanças' },
+  { id: 'treino', label: 'Treino' },
+  { id: 'nutricao', label: 'Alimentação' },
+  { id: 'corpo', label: 'Corpo' },
+  { id: 'leituras', label: 'Biblioteca' },
   { id: 'heroi', label: 'Herói' },
 ] as const
 
 const PAGES = { claude: ClaudeSync, treino: Training, nutricao: Nutrition, corpo: Body, leituras: Library, financas: Finance }
 
-type Route = (typeof TABS)[number]['id'] | keyof typeof PAGES
+type Route = (typeof TABS)[number]['id'] | 'claude'
 
 const readRoute = (): Route => {
   const hash = location.hash.slice(1)
-  return hash in PAGES || TABS.some((t) => t.id === hash) ? (hash as Route) : 'hoje'
+  return hash === 'claude' || TABS.some((t) => t.id === hash) ? (hash as Route) : 'hoje'
 }
 
 export function App() {
@@ -51,6 +54,14 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  // no celular a barra rola: o menu aberto precisa estar à vista
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const bar = nav.current
+    const item = bar?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (bar && item) bar.scrollLeft = item.offsetLeft - (bar.clientWidth - item.offsetWidth) / 2
+  }, [route])
+
   const go = (r: Route) => {
     setRoute(r)
     location.hash = r
@@ -59,7 +70,6 @@ export function App() {
   const level = levelFor(totalXp(data.completions))
 
   const Page = route in PAGES ? PAGES[route as keyof typeof PAGES] : null
-  const tab = Page && route !== 'claude' ? 'vida' : route
 
   return (
     <div className="app">
@@ -100,14 +110,13 @@ export function App() {
         {route === 'hoje' && <Today store={store} go={() => go('plano')} />}
         {route === 'plano' && <Plan store={store} />}
         {route === 'agenda' && <Agenda store={store} calendar={calendar} />}
-        {route === 'vida' && <Modules store={store} />}
         {route === 'heroi' && <Hero store={store} account={<Account cloud={cloud} demo={data.isDemo} />} signedIn={!!cloud.user} />}
         {Page && <Page store={store} />}
       </main>
 
-      <nav className="tabs">
+      <nav className="tabs" ref={nav} aria-label="Menu">
         {TABS.map((t) => (
-          <button key={t.id} onClick={() => go(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
+          <button key={t.id} onClick={() => go(t.id)} aria-current={route === t.id ? 'page' : undefined}>
             {t.label}
           </button>
         ))}

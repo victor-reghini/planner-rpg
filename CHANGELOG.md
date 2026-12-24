@@ -4,6 +4,13 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.13.0] - 2026-12-24
+
+### Alterado
+- Cada módulo tem o próprio menu (Finanças, Treino, Alimentação, Corpo e Biblioteca); a tela Vida saiu.
+- No celular, a barra de menus rola para os lados.
+- Tempo de tela passou para Corpo, e o resumo de estudo e trabalho para Herói.
+
 ## [0.12.1] - 2026-12-24
 
 ### Adicionado

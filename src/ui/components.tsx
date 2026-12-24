@@ -182,13 +182,10 @@ export function LineChart({ title, points, format, color = 'var(--accent)' }: {
 }
 
 export const PageHead = ({ title, children }: { title: string; children?: ReactNode }) => (
-  <>
-    <a className="back" href="#vida">‹ Vida</a>
-    <div className="title-row">
-      <h1>{title}</h1>
-      <div className="row">{children}</div>
-    </div>
-  </>
+  <div className="title-row">
+    <h1>{title}</h1>
+    <div className="row">{children}</div>
+  </div>
 )
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {

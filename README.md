@@ -4,7 +4,7 @@ Planner anual no estilo RPG: um planner, habit tracker e life tracker em que o d
 funciona como um jogo. Suas tarefas e objetivos viram missões diárias, ajustadas à sua agenda.
 
 - **App:** https://planner-rpg.netlify.app
-- **Versão:** 0.12.1 ([histórico de alterações](CHANGELOG.md))
+- **Versão:** 0.13.0 ([histórico de alterações](CHANGELOG.md))
 - **Estado:** protótipo em evolução, um módulo por vez ([roadmap](docs/ROADMAP.md))
 
 ## O que o app faz

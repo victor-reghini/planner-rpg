@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatDuration } from '../domain/dates'
 import { latest, navyBodyFat } from '../domain/nutrition'
 import type { Body as Measure, Metric } from '../domain/types'
 import type { Store } from '../store/useStore'
@@ -58,6 +59,7 @@ export function Body({ store }: { store: Store }) {
       <LineChart title={label} points={series(shown)} format={(v) => withUnit(v, unit)} color="var(--area-6)" />
       <DayBars title="Sono" color="var(--area-6)" format={(v) => `${br(v)} h`} points={last7(today).map((date) => ({ date, value: data.metrics.find((m) => m.date === date)?.sleepHours }))} />
       <DayBars title="Passos" color="var(--area-4)" format={(v) => v.toLocaleString('pt-BR')} points={last7(today).map((date) => ({ date, value: data.metrics.find((m) => m.date === date)?.steps }))} />
+      <DayBars title="Tempo de tela" color="var(--area-5)" format={formatDuration} limit={data.settings.screenLimitMinutes} limitLabel="limite" points={last7(today).map((date) => ({ date, value: data.metrics.find((m) => m.date === date)?.screenMinutes }))} />
       <button className="btn ghost" onClick={() => setForm('dia')}>Registrar sono, passos e tela</button>
 
       {form === 'medidas' && (

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { areaColor, AREAS } from '../domain/areas'
-import { addDays } from '../domain/dates'
+import { addDays, formatDuration } from '../domain/dates'
 import { achievements, areaXp, coinBalance, levelFor } from '../domain/game'
 import { demoData, emptyData } from '../domain/seed'
 import { parseBackup } from '../store/storage'
@@ -51,6 +51,9 @@ export function Hero({ store, account, signedIn }: { store: Store; account: Reac
   const settings = data.settings
   const setting = (key: keyof typeof settings, value: string | number) => update((d) => ({ ...d, settings: { ...d.settings, [key]: value } }))
 
+  const minutes = (area: string) =>
+    data.completions.filter((c) => c.area === area && c.date >= addDays(today, -6)).reduce((s, c) => s + c.minutes, 0)
+
   return (
     <>
       <h1>Herói</h1>
@@ -59,6 +62,7 @@ export function Hero({ store, account, signedIn }: { store: Store; account: Reac
 
       <section className="panel">
         <h2>Atributos</h2>
+        <p className="meta">Nos últimos 7 dias: {formatDuration(minutes('estudos'))} de estudo e {formatDuration(minutes('profissional'))} de trabalho em missões.</p>
         {AREAS.map((a) => {
           const l = levelFor(areaXp(data.completions, a.id), 60, 30)
           return (
