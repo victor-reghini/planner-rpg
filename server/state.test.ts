@@ -21,10 +21,10 @@ beforeEach(async () => {
 
 const call = (user: string | null, body?: unknown, allowed = deps.allowed) =>
   handle(
-    new Request('http://x/api/state', {
+    new Request('http://x/api/state?v=2', {
       method: body === undefined ? 'GET' : 'PUT',
       headers: user ? { Authorization: `Bearer ${user}` } : {},
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify({ protocol: 2, ...(body as object) }),
     }),
     { ...deps, allowed },
   )

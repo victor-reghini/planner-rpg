@@ -60,8 +60,8 @@ ficam como histórico.
 
 - `netlify/functions/state.mts` expõe `GET` e `PUT /api/state`. Cada pedido leva o ID token do
   Firebase, conferido com as chaves públicas do Google.
-- Cada usuário tem um documento na tabela `app_state`, com um número de revisão: uma gravação
-  baseada em revisão antiga é recusada.
+- As finanças ficam em tabelas `fin_*`; o restante, num documento por usuário em `app_state`. Há um
+  número de revisão: uma gravação baseada em revisão antiga é recusada. As tabelas são criadas sozinhas.
 - O aparelho continua com a cópia local. Sem rede, as mudanças ficam ali e sobem depois.
 - Se o aparelho e a nuvem mudaram ao mesmo tempo, o app pergunta qual manter. Ainda não há
   mesclagem item a item.

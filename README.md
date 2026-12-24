@@ -4,7 +4,7 @@ Planner anual no estilo RPG: um planner, habit tracker e life tracker em que o d
 funciona como um jogo. Suas tarefas e objetivos viram missões diárias, ajustadas à sua agenda.
 
 - **App:** https://planner-rpg.netlify.app
-- **Versão:** 0.10.2 ([histórico de alterações](CHANGELOG.md))
+- **Versão:** 0.11.0 ([histórico de alterações](CHANGELOG.md))
 - **Estado:** protótipo em evolução, um módulo por vez ([roadmap](docs/ROADMAP.md))
 
 ## O que o app faz
@@ -64,8 +64,9 @@ graph LR
 ```
 
 - O navegador não acessa o banco. A função confere o ID token e usa apenas o usuário do token.
-- Cada usuário tem um documento na tabela `app_state`, com número de revisão. Gravação baseada em
-  revisão antiga é recusada, e o app pergunta qual versão manter.
+- Finanças ficam em tabelas (`fin_*`), uma linha por lançamento; o restante, num documento por usuário
+  na tabela `app_state`. Há um número de revisão: gravação baseada em revisão antiga é recusada, e o
+  app pergunta qual versão manter.
 - Os compromissos do Google ficam num cache do aparelho, fora do documento salvo. O token de acesso
   fica cifrado no banco e não chega ao navegador.
 - As missões vão para uma agenda própria, "Planner RPG", que o app não lê como compromisso. Elas são
@@ -78,9 +79,9 @@ src/domain/          regras puras e testadas (missões, XP, finanças, treino, n
 src/store/           cópia local dos dados
 src/cloud/           login e sincronização
 src/ui/              telas
-server/              API: confere o token, grava o documento e fala com o Google Agenda
+server/              API: confere o token, grava documento e tabelas e fala com o Google Agenda
 netlify/functions/   ponto de entrada da API
-db/                  esquema normalizado proposto para as próximas etapas
+db/                  desenho das tabelas em uso e proposta para os próximos módulos
 docs/                documentação
 ```
 

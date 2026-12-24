@@ -4,6 +4,21 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.11.0] - 2026-12-24
+
+### Mudou
+- **Finanças em tabelas** no Postgres: contas, cartões, lançamentos, compras e pagamentos são uma linha
+  cada, em vez de irem dentro do documento do usuário. O app envia só o que mudou, e o histórico
+  deixa de ter o limite de 1,5 MB.
+- Os dados existentes passam para as tabelas no primeiro acesso, com cópia do documento original.
+- Ao voltar para o app, o histórico só é baixado de novo se a nuvem mudou.
+
+### Corrigido
+- Um aparelho que perdeu a cópia local não envia mais os dados de exemplo por cima dos da conta.
+- Se o navegador não consegue gravar a cópia local, o app não a trata como sincronizada.
+
+Quem estiver com o app aberto precisa recarregar a página.
+
 ## [0.10.2] - 2026-12-24
 
 ### Corrigido

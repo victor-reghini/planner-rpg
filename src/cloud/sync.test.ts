@@ -8,6 +8,10 @@ const named = (name: string): AppData => ({ ...emptyData(), settings: { ...empty
 function server() {
   const state = { revision: 0, data: null as AppData | null, down: false }
   const api: Api = {
+    async head() {
+      if (state.down) throw new TypeError('sem rede')
+      return state.revision
+    },
     async get() {
       if (state.down) throw new TypeError('sem rede')
       return structuredClone({ revision: state.revision, data: state.data })
@@ -122,7 +126,7 @@ describe('sincronização', () => {
   })
 
   it('mostra o motivo quando o servidor recusa', async () => {
-    const api: Api = { get: async () => Promise.reject(new ApiError('não liberado')), put: async () => ({ revision: 1 }) }
+    const api: Api = { head: async () => 0, get: async () => Promise.reject(new ApiError('não liberado')), put: async () => ({ revision: 1 }) }
     const d = device(api, emptyData())
     await d.sync.sync(true)
     expect([d.status, d.message]).toEqual(['erro', 'não liberado'])

@@ -10,9 +10,9 @@ src/domain/          regras puras e testadas (missões, XP, .ics, importação d
 src/store/           cópia local dos dados
 src/cloud/           login e sincronização
 src/ui/              telas
-server/              API: confere o token e grava o documento do usuário
+server/              API: confere o token e grava o documento e as tabelas do usuário
 netlify/functions/   ponto de entrada da API
-db/                  esquema normalizado proposto
+db/                  tabelas em uso e proposta para os próximos módulos
 ```
 
 ## Alvo
@@ -66,7 +66,8 @@ desejo caro (espere 72 horas).
 
 ## Limitações conhecidas
 
-- Sem sincronização entre aparelhos.
+- Sem mesclagem item a item: se dois aparelhos mudarem ao mesmo tempo, você escolhe qual manter.
+- A cópia local usa o `localStorage`: cabem cerca de 22 mil lançamentos por aparelho.
 - A agenda é importada por arquivo `.ics`, sem atualização automática. Repetições mensais e anuais
   entram só na primeira data, e horários com fuso diferente do aparelho não são convertidos (exceto UTC).
 - Sem uso offline (ainda não há service worker).
@@ -86,8 +87,19 @@ lançamentos importados entram no documento. `domain/ledger.ts` faz a conciliaç
 - uma saída de valor igual ao de uma conta em aberto, até 5 dias do vencimento, pode dar baixa nela;
 - o saldo é o informado num dia, mais os lançamentos posteriores da conta.
 
-O documento sincronizado tem limite de 1,5 MB, o que comporta alguns milhares de lançamentos. Separar
-em tabelas está no roadmap (2.1).
+## Armazenamento
+
+No app, os dados continuam num objeto só, e as regras de `domain/` trabalham sobre ele. Na nuvem:
+
+- contas, cartões, lançamentos, compras e pagamentos são linhas em tabelas `fin_*` (`db/schema.sql`);
+- o restante continua num documento em `app_state` (até 1,5 MB), a separar módulo a módulo;
+- `cloud/httpApi.ts` guarda um resumo de cada linha que o servidor tem e envia só o que mudou, em
+  partes quando é muita coisa;
+- a gravação é uma instrução SQL só: avança a revisão e altera as linhas, ou não faz nada;
+- as linhas são baixadas em páginas, e só quando a revisão da nuvem mudou;
+- a coluna `batch` marca a origem de cargas feitas direto no banco; o app não a altera.
+
+Quem grava direto no banco precisa avançar `app_state.revision`, senão os aparelhos não percebem.
 
 ### Fatura do cartão
 

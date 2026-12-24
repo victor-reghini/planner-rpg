@@ -5,6 +5,8 @@ import type { AppData } from '../domain/types'
 export interface Repository {
   load(): AppData | null
   save(data: AppData): boolean
+  /** a última gravação falhou (armazenamento cheio ou bloqueado) */
+  failed?: boolean
 }
 
 export const STORAGE_KEY = 'planner-rpg:v1'
@@ -35,8 +37,10 @@ export const localRepository: Repository = {
   save(data) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+      this.failed = false
       return true
     } catch {
+      this.failed = true
       return false
     }
   },

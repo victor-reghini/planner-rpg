@@ -6,9 +6,29 @@ import type { Store } from '../store/useStore'
 import { localRepository } from '../store/storage'
 import { firebaseConfig } from './config'
 import type { Auth, CloudUser } from './firebaseAuth'
-import { createSync, httpApi, type Meta, type Status, type Sync } from './sync'
+import { httpApi, type BaselineStore } from './httpApi'
+import { createSync, type Meta, type Status, type Sync } from './sync'
 
 const META = 'planner-rpg:sync'
+const ROWS = 'planner-rpg:rows'
+
+const baselines: BaselineStore = {
+  load() {
+    try {
+      return JSON.parse(localStorage.getItem(ROWS) ?? 'null')
+    } catch {
+      return null
+    }
+  },
+  save(baseline) {
+    try {
+      localStorage.setItem(ROWS, JSON.stringify(baseline))
+    } catch {
+      // sem espaço: fica só na memória, e a próxima abertura baixa de novo
+      localStorage.removeItem(ROWS)
+    }
+  },
+}
 
 const readMeta = (): Meta | null => {
   try {
@@ -19,7 +39,8 @@ const readMeta = (): Meta | null => {
 }
 const writeMeta = (meta: Meta | null) => {
   try {
-    meta ? localStorage.setItem(META, JSON.stringify(meta)) : localStorage.removeItem(META)
+    // se a cópia local não foi gravada, a marca mentiria e a próxima abertura enviaria dados velhos por cima
+    meta && !localRepository.failed ? localStorage.setItem(META, JSON.stringify(meta)) : localStorage.removeItem(META)
   } catch {
     // sem armazenamento: a próxima abertura volta a perguntar à nuvem
   }
@@ -70,7 +91,7 @@ export function useCloud({ data, today, update }: Store) {
     if (!user) return
     const current = createSync(
       user.uid,
-      httpApi(() => user.token()),
+      httpApi(user.uid, () => user.token(), baselines),
       { data: () => latest.current, apply: (d) => replaceRef.current(d), meta: readMeta, setMeta: writeMeta },
       (status, message) => setState({ status, message }),
     )
@@ -115,6 +136,7 @@ export function useCloud({ data, today, update }: Store) {
     sync.current = null
     await auth.current?.signOut()
     writeMeta(null)
+    localStorage.removeItem(ROWS)
     replace(emptyData())
     return true
   }

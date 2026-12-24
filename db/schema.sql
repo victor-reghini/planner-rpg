@@ -1,7 +1,46 @@
--- A API atual guarda um documento por usuário na tabela app_state (ver server/state.ts),
--- criada sozinha. O que segue é o desenho normalizado para as próximas etapas.
--- Esquema proposto para o Neon (Postgres). Ainda não é usado pelo protótipo.
--- Espelha src/domain/types.ts. Toda tabela é filtrada por user_id nas funções do servidor.
+-- Em uso (criado sozinho pelas funções, ver server/state.ts e server/finance.ts):
+--   app_state          um documento por usuário (tudo o que não é finanças), com a revisão
+--   app_state_backup   cópia do documento antes de passar as listas para as tabelas
+--   google_account     autorização da Google Agenda
+--   fin_*              finanças, abaixo
+
+create table fin_accounts (
+  user_id text not null, id text not null,
+  name text, anchor jsonb,                          -- anchor: saldo informado num dia
+  seq bigint generated always as identity, batch text, updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create table fin_cards (
+  user_id text not null, id text not null,
+  name text, credit_limit numeric, closing_day integer, due_day integer,
+  seq bigint generated always as identity, batch text, updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create table fin_transactions (
+  user_id text not null, id text not null,
+  date text,                                        -- AAAA-MM-DD
+  amount numeric,                                   -- negativo = despesa
+  category text, description text, account_id text, import_id text,
+  seq bigint generated always as identity, batch text, updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create table fin_card_purchases (
+  user_id text not null, id text not null,
+  card_id text, date text, amount numeric, installments integer, description text, category text,
+  invoice text,                                     -- AAAA-MM da primeira parcela conhecida
+  parts_before integer,                             -- parcelas anteriores a ela
+  import_id text,
+  seq bigint generated always as identity, batch text, updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create table fin_payments (
+  user_id text not null, id text not null,          -- id: chave do compromisso pago
+  tx_id text,
+  seq bigint generated always as identity, batch text, updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+-- Proposta para os próximos módulos, ainda não usada. Espelha src/domain/types.ts.
 
 create table users (
   id           text primary key,              -- uid do Firebase Auth
@@ -102,16 +141,6 @@ create table metrics (
   water_ml         integer,
   primary key (user_id, date)
 );
-
-create table transactions (
-  id           text primary key,
-  user_id      text not null references users(id) on delete cascade,
-  date         date not null,
-  amount_cents bigint not null,               -- negativo = despesa
-  category     text not null,
-  description  text not null default ''
-);
-create index on transactions (user_id, date);
 
 create table rewards (
   id           text primary key,
@@ -237,33 +266,6 @@ create table bills (
   day smallint not null,
   category text not null,
   only_month text
-);
-
-create table cards (
-  id           text primary key,
-  user_id      text not null references users(id) on delete cascade,
-  name text not null,
-  limit_cents bigint not null,
-  closing_day smallint not null,
-  due_day smallint not null
-);
-
-create table card_purchases (
-  id           text primary key,
-  user_id      text not null references users(id) on delete cascade,
-  card_id text not null references cards(id) on delete cascade,
-  date date not null,
-  amount_cents bigint not null,
-  installments smallint not null,
-  description text not null,
-  category text not null
-);
-
-create table payments (
-  user_id      text not null references users(id) on delete cascade,
-  key text not null,
-  tx_id text not null references transactions(id) on delete cascade,
-  primary key (user_id, key)
 );
 
 create table wishes (

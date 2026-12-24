@@ -2,6 +2,7 @@
 import { emptyData } from '../domain/seed'
 import type { AppData } from '../domain/types'
 import { parseBackup } from '../store/storage'
+import { COLLECTIONS, rowId, rowsOf } from './rows'
 
 export interface Meta {
   uid: string
@@ -16,6 +17,8 @@ export interface Remote {
 }
 
 export interface Api {
+  /** só a revisão, sem baixar os dados */
+  head(): Promise<number>
   get(): Promise<Remote>
   put(revision: number, data: AppData): Promise<{ revision: number } | 'conflict'>
 }
@@ -50,6 +53,13 @@ export function hash(data: AppData): string {
   return `${text.length}:${(h >>> 0).toString(36)}`
 }
 
+/** o banco devolve as listas na ordem de criação, que pode não ser a do aparelho */
+const same = (a: AppData, b: AppData) => {
+  const sorted = (data: AppData) =>
+    stable({ ...data, ...Object.fromEntries(COLLECTIONS.map((c) => [c, [...rowsOf(data, c)].sort((x, y) => (rowId(c, x) < rowId(c, y) ? -1 : 1))])) })
+  return sorted(a) === sorted(b)
+}
+
 export function createSync(uid: string, api: Api, local: Local, onStatus: (status: Status, message?: string) => void) {
   let queue: Promise<void> = Promise.resolve()
   let conflict = false
@@ -82,9 +92,14 @@ export function createSync(uid: string, api: Api, local: Local, onStatus: (statu
 
   const step = async (check: boolean): Promise<Status | 'retry'> => {
     const known = mine()
-    if (known && !check) {
-      if (conflict) return 'conflito'
-      return pending() ? push(known.revision) : 'salvo'
+    // os dados de exemplo nunca sobem: seguem pelo caminho que baixa os da conta
+    if (known && !local.data().isDemo) {
+      if (!check) {
+        if (conflict) return 'conflito'
+        return pending() ? push(known.revision) : 'salvo'
+      }
+      // nada mudou na nuvem: não precisa baixar o histórico inteiro de novo
+      if ((await api.head()) === known.revision) return closed ? 'salvo' : pending() ? push(known.revision) : 'salvo'
     }
     const remote = await api.get()
     if (closed) return 'salvo'
@@ -99,7 +114,8 @@ export function createSync(uid: string, api: Api, local: Local, onStatus: (statu
       return push(remote.revision)
     }
     const cloud = parseBackup(JSON.stringify(remote.data))
-    if (stable(cloud) === stable(data)) return pull(cloud, remote.revision)
+    if (same(cloud, data)) return pull(cloud, remote.revision)
+    if (known && data.isDemo) return pull(cloud, remote.revision)
     if (known) {
       if (remote.revision === known.revision) return pending() ? push(known.revision) : 'salvo'
       return pending() ? 'conflito' : pull(cloud, remote.revision)
@@ -147,24 +163,3 @@ export function createSync(uid: string, api: Api, local: Local, onStatus: (statu
 }
 
 export type Sync = ReturnType<typeof createSync>
-
-export function httpApi(token: () => Promise<string>, base = '/api/state'): Api {
-  const MESSAGES: Record<number, string> = {
-    401: 'Sua sessão expirou. Saia e entre de novo.',
-    403: 'Este e-mail não está liberado para usar a nuvem.',
-    413: 'Os dados ficaram grandes demais para enviar.',
-    503: 'A nuvem ainda não foi configurada no servidor.',
-  }
-  const call = async (init?: RequestInit) => {
-    const res = await fetch(base, { ...init, headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' } })
-    if (res.ok || res.status === 409) return res
-    throw new ApiError(MESSAGES[res.status] ?? `O servidor respondeu com erro (${res.status}).`)
-  }
-  return {
-    get: async () => (await call()).json(),
-    put: async (revision, data) => {
-      const res = await call({ method: 'PUT', body: JSON.stringify({ revision, data }) })
-      return res.status === 409 ? 'conflict' : res.json()
-    },
-  }
-}

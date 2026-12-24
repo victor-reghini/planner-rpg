@@ -11,6 +11,9 @@ Um módulo por vez.
 - [x] **2. Contas e dados:** login com Google, API em Netlify Functions e sincronização com o Neon
   ([configuração](NUVEM.md)).
 - [ ] **2.1:** tabelas por módulo e mesclagem item a item entre aparelhos.
+  - [x] finanças em tabelas, com envio só do que mudou;
+  - [ ] demais módulos;
+  - [ ] cópia local em IndexedDB e leitura do histórico por período.
 - [x] **3. Agenda:** conexão com o Google Agenda por OAuth, com permissão de leitura e escrita, e
   leitura automática.
 - [x] **3.1:** escrever as missões numa agenda separada do Google.
