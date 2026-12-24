@@ -4,6 +4,9 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # configuração pública do Firebase: vai no código do site. Se forem salvas como secretas,
+  # a varredura bloquearia o build. DATABASE_URL e ALLOWED_EMAILS continuam sendo verificadas.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_FIREBASE_API_KEY,VITE_FIREBASE_PROJECT_ID"
 
 [[headers]]
   for = "/*"
