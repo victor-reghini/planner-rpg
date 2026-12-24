@@ -4,6 +4,14 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.14.0] - 2026-12-24
+
+### Adicionado
+- "Ajustar cartão": apelido, limite, fechamento e vencimento; cartão sem limite informado é aceito.
+
+### Problema conhecido
+- Fatura com antecipação de parcelas faz o app continuar prevendo as parcelas já pagas.
+
 ## [0.13.0] - 2026-12-24
 
 ### Alterado

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addDays, diffDays, formatDay } from '../domain/dates'
 import { addMonths, canBuy, commitments, firstInvoiceMonth, invoiceItems, startMonth, money, monthSummary, debtBalance, monthsToPayOff, perDay, subscriptionsPerMonth, togglePaid, type Commitment } from '../domain/finance'
 import type { Question } from '../domain/finance'
-import type { Settings } from '../domain/types'
+import type { Card, Settings } from '../domain/types'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, Meter, PageHead, Segmented, Sheet } from './components'
 import { accountBalance } from '../domain/ledger'
@@ -287,7 +287,7 @@ function Bills({ store }: { store: Store }) {
 
 function Cards({ store }: { store: Store }) {
   const { data, today, update } = store
-  const [form, setForm] = useState<{ kind: 'card' } | { kind: 'compra'; cardId: string } | null>(null)
+  const [form, setForm] = useState<{ kind: 'card'; card?: Card } | { kind: 'compra'; cardId: string } | null>(null)
   const [editing, setEditing] = useState('')
   const purchase = data.cardPurchases.find((p) => p.id === editing)
 
@@ -329,8 +329,14 @@ function Cards({ store }: { store: Store }) {
           <section key={card.id} className="panel">
             <h2>Cartão {card.name}</h2>
             <span className="meta">fecha dia {card.closingDay}, vence dia {card.dueDay}</span>
-            <Meter value={owed} max={card.limit} color={owed > card.limit * 0.7 ? 'var(--danger)' : 'var(--area-3)'} label="Limite usado" />
-            <span className="meta">{money(owed)} comprometidos de {money(card.limit)}</span>
+            {card.limit > 0 ? (
+              <>
+                <Meter value={owed} max={card.limit} color={owed > card.limit * 0.7 ? 'var(--danger)' : 'var(--area-3)'} label="Limite usado" />
+                <span className="meta">{money(owed)} comprometidos de {money(card.limit)}</span>
+              </>
+            ) : (
+              <span className="meta">{money(owed)} comprometidos · limite não informado</span>
+            )}
             {past.length > 0 && (
               <details open={past.includes(addMonths(next, -1))}>
                 <summary>Faturas anteriores ({past.length})</summary>
@@ -341,6 +347,7 @@ function Cards({ store }: { store: Store }) {
             <InvoiceImport store={store} card={card} />
             <div className="row">
               <button className="btn" onClick={() => setForm({ kind: 'compra', cardId: card.id })}>Lançar compra</button>
+              <button className="btn ghost" onClick={() => setForm({ kind: 'card', card })}>Ajustar cartão</button>
               <ConfirmButton confirm="Excluir cartão e compras?" onConfirm={() => update((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== card.id), cardPurchases: d.cardPurchases.filter((p) => p.cardId !== card.id) }))}>Excluir cartão</ConfirmButton>
             </div>
           </section>
@@ -351,13 +358,21 @@ function Cards({ store }: { store: Store }) {
       {purchase && <EditPurchase store={store} purchase={purchase} onClose={() => setEditing('')} />}
 
       {form?.kind === 'card' && (
-        <Sheet title="Novo cartão" onClose={() => setForm(null)} onSubmit={(f) => update((d) => ({ ...d, cards: [...d.cards, { id: makeId(), name: String(f.get('name')).trim(), limit: Number(f.get('limit')), closingDay: Number(f.get('closing')), dueDay: Number(f.get('due')) }] }))}>
-          <Field label="Apelido" htmlFor="name"><input id="name" name="name" required autoFocus /></Field>
+        <Sheet
+          title={form.card ? `Ajustar ${form.card.name}` : 'Novo cartão'}
+          onClose={() => setForm(null)}
+          onSubmit={(f) => {
+            const values = { name: String(f.get('name')).trim(), limit: Number(f.get('limit')), closingDay: Number(f.get('closing')), dueDay: Number(f.get('due')) }
+            const id = form.card?.id
+            update((d) => ({ ...d, cards: id ? d.cards.map((c) => (c.id === id ? { ...c, ...values } : c)) : [...d.cards, { id: makeId(), ...values }] }))
+          }}
+        >
+          <Field label="Apelido" htmlFor="name"><input id="name" name="name" required autoFocus defaultValue={form.card?.name} /></Field>
           <p className="meta">Não informe número do cartão nem código de segurança.</p>
           <div className="grid-2">
-            <Field label="Limite (R$)" htmlFor="limit"><input id="limit" name="limit" type="number" min={1} required /></Field>
-            <Field label="Dia de fechamento" htmlFor="closing"><input id="closing" name="closing" type="number" min={1} max={31} required /></Field>
-            <Field label="Dia de vencimento" htmlFor="due"><input id="due" name="due" type="number" min={1} max={31} required /></Field>
+            <Field label="Limite (R$)" htmlFor="limit"><input id="limit" name="limit" type="number" min={0} step={0.01} required defaultValue={form.card?.limit} /></Field>
+            <Field label="Dia de fechamento" htmlFor="closing"><input id="closing" name="closing" type="number" min={1} max={31} required defaultValue={form.card?.closingDay} /></Field>
+            <Field label="Dia de vencimento" htmlFor="due"><input id="due" name="due" type="number" min={1} max={31} required defaultValue={form.card?.dueDay} /></Field>
           </div>
         </Sheet>
       )}
