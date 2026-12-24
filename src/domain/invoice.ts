@@ -21,8 +21,9 @@ export function installment(description: string) {
  * Compra fica negativa, estorno positivo. Cada banco usa um sinal, então vale o da maioria;
  * o pagamento da fatura anterior sai, porque ele já aparece no extrato da conta.
  */
-export function invoiceRows(rows: StatementRow[]): StatementRow[] {
-  const flip = rows.filter((r) => r.amount > 0).length > rows.length / 2 ? -1 : 1
+export function invoiceRows(rows: StatementRow[], purchaseSign?: 1 | -1): StatementRow[] {
+  // no PDF o sinal é conhecido (compra positiva); nos arquivos do banco vale a maioria
+  const flip = (purchaseSign ?? (rows.filter((r) => r.amount > 0).length > rows.length / 2 ? 1 : -1)) === 1 ? -1 : 1
   return rows
     .map((r) => ({ ...r, amount: r.amount * flip }))
     .filter((r) => !(r.amount > 0 && /pagamento|pagto|pgto/i.test(r.description)) && !/^total\b|fatura anterior/i.test(r.description))

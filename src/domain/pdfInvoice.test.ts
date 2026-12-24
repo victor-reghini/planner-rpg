@@ -89,4 +89,41 @@ describe('fatura em PDF', () => {
     ])
     expect(-invoiceRows(r.rows).reduce((s, x) => s + x.amount, 0)).toBe(r.total)
   })
+
+  it('lê o formato do Inter: mês abreviado, coluna de beneficiário vazia e crédito com "+"', () => {
+    const r = parseInvoiceLines(
+      [
+        'Total da sua fatura',
+        'R$ 5.000,00',
+        'R$ 120,00 Data de Vencimento',
+        '01/01/2027',
+        'Total a pagar em encargos e IOF do',
+        'IOF diário 0,246% am R$ 0,24',
+        'Despesas do mês R$ 160,00',
+        'Fatura atual R$ 120,00',
+        'Despesas da fatura',
+        'Data Movimentação Beneficiário Valor',
+        '25 de nov. 2026 CantinaCentral - R$ 40,00',
+        '30 de nov. 2026 PGTO PIX - + R$ 30,00',
+        '10 de dez. 2026 PIX CREDITO PESSOA EXEMPLO R$ 20,00',
+        '10 de dez. 2026 LOJA AZUL (Parcela 01 de 02) - R$ 100,00',
+        '11 de dez. 2026 LOJA AZUL - + R$ 10,00',
+        '5555****0000 01/01/2027 R$ 120,00',
+        'Total CARTÃO 5555****0000 R$ 160,00',
+        'LOJA AZUL (Parcela 02 de 02) R$ 100,00',
+      ],
+      '2026-12-24',
+    )
+    expect([r.due, r.spent, r.total]).toEqual(['2027-01-01', 160, 120])
+    expect(r.rows.map((x) => [x.date, x.amount, x.description])).toEqual([
+      ['2026-11-25', 40, 'CantinaCentral'],
+      ['2026-11-30', -30, 'PGTO PIX'],
+      ['2026-12-10', 20, 'PIX CREDITO PESSOA EXEMPLO'],
+      ['2026-12-10', 100, 'LOJA AZUL (Parcela 01 de 02)'],
+      ['2026-12-11', -10, 'LOJA AZUL'],
+    ])
+    expect(invoiceRows(r.rows, 1).map((x) => x.amount)).toEqual([-40, -20, -100, 10])
+    // um mês em que só houve o pagamento não vira compra
+    expect(invoiceRows([{ date: '2026-10-01', amount: -5, description: 'PAGTO DEBITO AUTOMATICO' }], 1)).toEqual([])
+  })
 })

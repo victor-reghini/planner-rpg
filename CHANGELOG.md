@@ -4,6 +4,15 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.10.2] - 2026-12-24
+
+### Corrigido
+- Fatura em PDF do **Inter** não era reconhecida: data por extenso abreviada, coluna de beneficiário e
+  crédito marcado com "+". As compras são conferidas com as despesas do mês impressas, e o app avisa
+  quando parte já foi paga antecipadamente.
+- Fatura em PDF só com pagamentos não vira compra.
+- Multa e rotativo caem em **taxas**.
+
 ## [0.10.1] - 2026-12-24
 
 ### Corrigido

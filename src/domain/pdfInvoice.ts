@@ -32,19 +32,22 @@ export interface PdfInvoice {
   /** como impresso: compra positiva, crédito negativo */
   rows: StatementRow[]
   due?: string
+  /** total a pagar impresso */
   total?: number
+  /** soma só das compras, quando a fatura separa (Inter); `total` é então o que falta pagar */
+  spent?: number
 }
 
 const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ']
 const NAMES = MONTHS.join('|')
-const DAY = `\\d{2}\\/\\d{2}(?:\\/\\d{4}|\\/\\d{2})?|\\d{2} (?:${NAMES})(?: \\d{4})?`
+const DAY = `\\d{2} de (?:${NAMES})\\.? \\d{4}|\\d{2}\\/\\d{2}(?:\\/\\d{4}|\\/\\d{2})?|\\d{2} (?:${NAMES})(?: \\d{4})?`
 const MONEY = '\\d{1,3}(?:\\.\\d{3})*,\\d{2}'
 // o valor precisa fechar a linha ou vir antes de outra data (faturas em duas colunas)
 const ENTRY = new RegExp(`(?:^|\\s)(${DAY})\\s+(.+?)\\s+(-\\s?)?(?:R\\$\\s?)?(-\\s?)?(${MONEY})(\\s?-|\\s?CR)?(?=\\s*$|\\s+(?:${DAY})\\s)`, 'gi')
 const UPCOMING = /compras parceladas\s*[-:]?\s*pr[óo]ximas faturas/i
 
 // onde começa a lista de lançamentos: o que vem antes é resumo, limites e encargos, também com datas e valores
-const LIST_START = /^lan[çc]amentos\b.*\bfatura\b|^data\s+(descri[çc][ãa]o|hist[óo]rico|lan[çc]amento).*\bvalor\b/i
+const LIST_START = /^lan[çc]amentos\b.*\bfatura\b|^data\s+(descri[çc][ãa]o|hist[óo]rico|lan[çc]amento|movimenta[çc][ãa]o).*\bvalor\b/i
 const LIST_END = /^total (desta|da) fatura/i
 /** títulos que separam as compras por tipo (Ourocard), no nome de categoria do app */
 const SECTIONS: Record<string, string> = {
@@ -55,7 +58,7 @@ const SECTIONS: Record<string, string> = {
 const pad = (n: number) => String(n).padStart(2, '0')
 
 function toDate(text: string, reference: string): string | null {
-  const [, d, m, y] = text.toUpperCase().match(/^(\d{1,2})(?:\/|\s+(?:DE\s+)?)(\d{2}|[A-Z]{3})[A-ZÇ]*(?:(?:\/|\s+(?:DE\s+)?)(\d{4}|\d{2}))?$/) ?? []
+  const [, d, m, y] = text.toUpperCase().match(/^(\d{1,2})(?:\/|\s+(?:DE\s+)?)(\d{2}|[A-Z]{3})[A-ZÇ]*\.?(?:(?:\/|\s+(?:DE\s+)?)(\d{4}|\d{2}))?$/) ?? []
   if (!d || !m) return null
   const month = /\d/.test(m) ? Number(m) : MONTHS.indexOf(m) + 1
   let year = y ? Number(y.length === 2 ? `20${y}` : y) : Number(reference.slice(0, 4))
@@ -71,8 +74,11 @@ const amount = (text: string) => Math.round(Number(text.replace(/\./g, '').repla
 function readEntries(lines: string[], reference: string, listed: boolean): StatementRow[] {
   const rows: StatementRow[] = []
   const country = listed && lines.some((l) => /^data\b.*\bpa[íi]s\b/i.test(l))
+  // o Inter tem a coluna "Beneficiário", vazia como "-", e marca crédito com "+"
+  const payee = listed && lines.some((l) => /^data\b.*\bbenefici[áa]rio\b/i.test(l))
   let category: string | undefined
-  for (const line of lines) {
+  for (let line of lines) {
+    if (payee) line = line.replace(/\s-(?=\s(?:\+\s?)?R\$)/, '').replace(/\s\+\s?(?=R\$)/, ' -')
     if (listed && LIST_END.test(line)) break
     if (listed && /^[a-zà-ú /]{3,30}$/i.test(line)) category = SECTIONS[line.toLowerCase()]
     const stop = line.search(UPCOMING)
@@ -106,5 +112,11 @@ export function parseInvoiceLines(raw: string[], today: string): PdfInvoice {
   const start = lines.findIndex((l) => LIST_START.test(l))
   let rows = start < 0 ? [] : readEntries(lines.slice(start), due ?? today, true)
   if (!rows.length) rows = readEntries(lines, due ?? today, false)
+  const printed = (label: string) => {
+    const value = text.match(new RegExp(`^${label} R\\$ ?(${MONEY})`, 'im'))?.[1]
+    return value ? amount(value) : undefined
+  }
+  const spent = printed('despesas do m[êe]s')
+  if (spent !== undefined) return { rows, due, spent, total: printed('fatura atual') }
   return { rows, due, total: totalText ? amount(totalText) : undefined }
 }

@@ -26,19 +26,22 @@ export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
   const [kept, setKept] = useState<Set<string>>(new Set())
   const [message, setMessage] = useState('')
   const [locked, setLocked] = useState<ArrayBuffer | null>(null)
-  const [printed, setPrinted] = useState<number | undefined>()
+  const [printed, setPrinted] = useState<{ total?: number; spent?: number }>({})
 
   const items = rows ? planInvoice(data, card, rows, month) : []
   const pending = items.filter((i) => i.status !== 'repetido')
   const selected = pending.filter((i) => !skipped.has(i.importId))
   const total = rows ? -rows.reduce((s, r) => s + Math.round(r.amount * 100), 0) / 100 : 0
 
-  const preview = (found: StatementRow[], due?: string, total?: number) => {
-    const next = invoiceRows(found)
-    if (!next.length) throw new Error('Não encontrei compras no arquivo.')
+  /** só as compras, sem descontar estornos */
+  const bought = rows ? -rows.reduce((s, r) => s + Math.min(0, Math.round(r.amount * 100)), 0) / 100 : 0
+
+  const preview = (found: StatementRow[], due?: string, totals: { total?: number; spent?: number } = {}, sign?: 1) => {
+    const next = invoiceRows(found, sign)
+    if (!next.length) throw new Error(totals.spent === 0 ? 'Esta fatura não tem compras, só pagamentos.' : 'Não encontrei compras no arquivo.')
     const guess = due?.slice(0, 7) ?? guessInvoiceMonth(card, next, today)
     setRows(next)
-    setPrinted(total)
+    setPrinted(totals)
     setMonth(guess)
     setBase(guess)
   }
@@ -56,7 +59,7 @@ export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
       setLocked(null)
       if (!invoice.rows.length) throw new Error('Não reconheci compras neste PDF. Se o banco oferecer OFX ou CSV, use um deles.')
       setMessage('')
-      preview(invoice.rows, invoice.due, invoice.total)
+      preview(invoice.rows, invoice.due, invoice, 1)
     } catch (error) {
       if (!(error instanceof PdfPasswordError)) return fail(error)
       setLocked(bytes)
@@ -132,12 +135,23 @@ export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
             {pending.some((i) => i.status === 'ja-lancado') && `, ${pending.filter((i) => i.status === 'ja-lancado').length} já lançadas por você`}
             {items.length > pending.length && `, ${items.length - pending.length} já conhecidas`}.
           </p>
-          {printed !== undefined &&
-            (Math.abs(printed - total) < 0.005 ? (
+          {printed.spent !== undefined ? (
+            Math.abs(printed.spent - bought) < 0.005 ? (
+              <p className="meta">
+                ✓ As compras conferem com as despesas do mês impressas na fatura.
+                {printed.total !== undefined && printed.total < total - 0.005 && ` Falta pagar ${money(printed.total)}: o resto já foi antecipado.`}
+              </p>
+            ) : (
+              <p className="warn-text">⚠ A fatura imprime {money(printed.spent)} em despesas e li {money(bought)}. Confira os itens.</p>
+            )
+          ) : (
+            printed.total !== undefined &&
+            (Math.abs(printed.total - total) < 0.005 ? (
               <p className="meta">✓ Confere com o total impresso na fatura.</p>
             ) : (
-              <p className="warn-text">⚠ A fatura imprime {money(printed)}. Confira os itens: pode haver saldo anterior, encargos ou linhas que não reconheci.</p>
-            ))}
+              <p className="warn-text">⚠ A fatura imprime {money(printed.total)}. Confira os itens: pode haver saldo anterior, encargos ou linhas que não reconheci.</p>
+            ))
+          )}
           <ul className="list">
             {pending.map((i) => (
               <li key={i.importId}>
