@@ -75,4 +75,11 @@ describe('fatura do cartão', () => {
     data.payments = [{ key: 'fatura:c:2026-03', txId: 'pg' }]
     expect(monthSummary(data, '2026-03').byCategory).toEqual({ mercado: 100, 'cartão': 50 })
   })
+
+  it('reconhece a parcela seguinte mesmo quando os centavos da divisão ficaram na primeira', () => {
+    const first = load(base(), csv('2026-02-10,Loja Grande - Parcela 1/10,12.38', '2026-02-11,Loja Grande - Parcela 1/10,7.19'), '2026-03')
+    const next = planInvoice(first, card, csv('2026-02-10,Loja Grande - Parcela 2/10,12.31', '2026-02-11,Loja Grande - Parcela 2/10,7.12'), '2026-04')
+    expect(next.map((i) => i.status)).toEqual(['repetido', 'repetido'])
+    expect(new Set(next.map((i) => i.matchId)).size).toBe(2)
+  })
 })

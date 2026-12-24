@@ -25,7 +25,7 @@ export async function readPdfLines(bytes: ArrayBuffer, password?: string): Promi
     return lines
   } catch (error) {
     if ((error as Error).name === 'PasswordException') throw new PdfPasswordError(Boolean(password))
-    throw new Error('Não consegui abrir este PDF.')
+    throw new Error(`Não consegui abrir este PDF. Detalhe: ${(error as Error).message.slice(0, 120)}`)
   } finally {
     await task.destroy()
   }

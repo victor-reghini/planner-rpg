@@ -11,7 +11,7 @@ const cents = (v: number) => Math.round(v * 100)
 
 const RULES: [RegExp, string][] = [
   [/pagamento (de |da )?fatura/, 'cartão'],
-  [/\biof\b|\bjuros\b|\btarifa|anuidade/, 'taxas'],
+  [/\biof\b|\bjuros\b|\bencargos\b|\btarifa|anuidade/, 'taxas'],
   [/\b(aplicacao|resgate|rdb|caixinha)\b|transferencia entre contas/, TRANSFER],
   [/salario/, 'salário'],
   [/supermercado|\bmercado\b(?! ?(livre|pago))|atacad|hortifruti|acougue|padaria/, 'mercado'],

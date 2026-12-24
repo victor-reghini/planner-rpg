@@ -74,14 +74,18 @@ export function planInvoice(data: AppData, card: Card, rows: StatementRow[], mon
     const each = (p: CardPurchase) => cents(p.amount / p.installments)
     if (of > 1) {
       // a parcela de uma compra que já está lançada, por outra fatura ou à mão
-      const known = mine.find((p) => {
-        const offset = p.offset ?? 0
-        const index = part - 1 - offset
-        if (used.has(p.id) || offset + p.installments !== of || index < 0 || Math.abs(each(p) - value) > 5) return false
-        const distance = addMonths(startMonth(card, p), index)
-        const near = distance >= addMonths(month, -1) && distance <= addMonths(month, 1)
-        return near && (!p.importId || descriptionKey(p.description) === descriptionKey(name))
-      })
+      // o banco pode pôr na primeira parcela os centavos que sobram da divisão (até um por parcela)
+      const off = (p: CardPurchase) => Math.abs(each(p) - value)
+      const [known] = mine
+        .filter((p) => {
+          const offset = p.offset ?? 0
+          const index = part - 1 - offset
+          if (used.has(p.id) || offset + p.installments !== of || index < 0 || off(p) > (p.importId ? Math.max(5, of) : 5)) return false
+          const distance = addMonths(startMonth(card, p), index)
+          const near = distance >= addMonths(month, -1) && distance <= addMonths(month, 1)
+          return near && (!p.importId || descriptionKey(p.description) === descriptionKey(name))
+        })
+        .sort((a, b) => off(a) - off(b))
       if (known) {
         used.add(known.id)
         // lançada à mão ganha a marca do banco; vinda de outra fatura já está prevista

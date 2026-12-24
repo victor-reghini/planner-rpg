@@ -53,4 +53,40 @@ describe('fatura em PDF', () => {
       ['2026-03-05', 57.3, 'APP STORE US$ 10,00'],
     ])
   })
+
+  it('lê só a lista de lançamentos quando a fatura tem um resumo cheio de datas e valores', () => {
+    const r = parseInvoiceLines(
+      [
+        'Resumo da fatura',
+        'Vencimento',
+        'Saldo fatura anterior R$ 500,00',
+        'fevereiro',
+        '10/02/2026 Pagamentos/Créditos R$ -500,00',
+        'Fechamento da próxima fatura 26/02/2026 Valor original R$ 2.000,00',
+        'Melhor data de compra 27/02/2026 Juros e encargos R$ 900,00',
+        'Lançamentos nesta fatura',
+        'Data Descrição País Valor',
+        'SALDO FATURA ANTERIOR BR R$ 500,00',
+        'Pagamentos/Créditos',
+        '05/01 PGTO DEBITO CONTA BR R$ -500,00',
+        'Restaurantes',
+        '15/01 CANTINA CENTRAL CIDADE BR R$ 40,00',
+        'Supermercados',
+        '16/01 ARMAZEM SUL PARC 01/02 CIDADE BR R$ 60,00',
+        'Outros lançamentos',
+        '29/01 ENCARGOS FINANC ROTATIVO R$ 5,00',
+        'Total da Fatura R$ 105,00',
+        '01/02 Simulação de parcelamento R$ 30,00',
+      ],
+      '2026-12-24',
+    )
+    expect(r.due).toBe('2026-02-10')
+    expect(r.rows.map((x) => [x.date, x.amount, x.description, x.category])).toEqual([
+      ['2026-01-05', -500, 'PGTO DEBITO CONTA', undefined],
+      ['2026-01-15', 40, 'CANTINA CENTRAL CIDADE', 'alimentação'],
+      ['2026-01-16', 60, 'ARMAZEM SUL PARC 01/02 CIDADE', 'mercado'],
+      ['2026-01-29', 5, 'ENCARGOS FINANC ROTATIVO', undefined],
+    ])
+    expect(-invoiceRows(r.rows).reduce((s, x) => s + x.amount, 0)).toBe(r.total)
+  })
 })

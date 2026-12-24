@@ -4,6 +4,14 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.10.1] - 2026-12-24
+
+### Corrigido
+- Fatura em PDF com resumo, limites e encargos: só a lista de lançamentos vira compra (testado com o
+  Ourocard), o vencimento é reconhecido e as seções (Restaurantes, Supermercados…) viram categoria.
+- Parcela cujo valor muda em alguns centavos de uma fatura para outra não é mais lançada em dobro.
+- A falha ao abrir um PDF mostra o motivo.
+
 ## [0.10.0] - 2026-12-24
 
 ### Adicionado
