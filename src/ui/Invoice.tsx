@@ -3,7 +3,9 @@ import { formatDay } from '../domain/dates'
 import { addMonths, money } from '../domain/finance'
 import { applyInvoice, guessInvoiceMonth, invoiceRows, planInvoice } from '../domain/invoice'
 import { descriptionKey } from '../domain/ledger'
+import { parseInvoiceLines } from '../domain/pdfInvoice'
 import { decodeStatement, parseStatement, type StatementRow } from '../domain/statement'
+import { PdfPasswordError, readPdfLines } from './readPdf'
 import type { Card, CardPurchase } from '../domain/types'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, Sheet } from './components'
@@ -11,6 +13,9 @@ import { ConfirmButton, Field, Sheet } from './components'
 const short = (d: string) => formatDay(d, { day: 'numeric', month: 'short' })
 const monthName = (m: string) => formatDay(`${m}-01`, { month: 'long', year: 'numeric' })
 const flip = (set: Set<string>, id: string) => new Set(set.has(id) ? [...set].filter((x) => x !== id) : [...set, id])
+
+/** vale enquanto o app estiver aberto, para não repetir a cada fatura; nunca é gravada */
+let lastPassword = ''
 
 export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
   const { data, today, update } = store
@@ -20,32 +25,66 @@ export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
   const [skipped, setSkipped] = useState<Set<string>>(new Set())
   const [kept, setKept] = useState<Set<string>>(new Set())
   const [message, setMessage] = useState('')
+  const [locked, setLocked] = useState<ArrayBuffer | null>(null)
+  const [printed, setPrinted] = useState<number | undefined>()
 
   const items = rows ? planInvoice(data, card, rows, month) : []
   const pending = items.filter((i) => i.status !== 'repetido')
   const selected = pending.filter((i) => !skipped.has(i.importId))
   const total = rows ? -rows.reduce((s, r) => s + Math.round(r.amount * 100), 0) / 100 : 0
 
+  const preview = (found: StatementRow[], due?: string, total?: number) => {
+    const next = invoiceRows(found)
+    if (!next.length) throw new Error('Não encontrei compras no arquivo.')
+    const guess = due?.slice(0, 7) ?? guessInvoiceMonth(card, next, today)
+    setRows(next)
+    setPrinted(total)
+    setMonth(guess)
+    setBase(guess)
+  }
+
+  const fail = (error: unknown) => {
+    setRows(null)
+    setMessage((error as Error).message)
+  }
+
+  const openPdf = async (bytes: ArrayBuffer, password: string) => {
+    setMessage('Abrindo o PDF…')
+    try {
+      const invoice = parseInvoiceLines(await readPdfLines(bytes, password || undefined), today)
+      if (password) lastPassword = password
+      setLocked(null)
+      if (!invoice.rows.length) throw new Error('Não reconheci compras neste PDF. Se o banco oferecer OFX ou CSV, use um deles.')
+      setMessage('')
+      preview(invoice.rows, invoice.due, invoice.total)
+    } catch (error) {
+      if (!(error instanceof PdfPasswordError)) return fail(error)
+      setLocked(bytes)
+      // a senha lembrada de outra fatura pode não servir: só reclama da que a pessoa digitou agora
+      setMessage(error.wrong && password !== lastPassword ? error.message : '')
+    }
+  }
+
   const read = async (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.target
     const file = input.files?.[0]
     if (!file) return
     setMessage('')
+    setRows(null)
+    setLocked(null)
     setSkipped(new Set())
     setKept(new Set())
     try {
-      if (file.size > 3_000_000) throw new Error('Arquivo grande demais. Exporte um período menor.')
-      const statement = parseStatement(decodeStatement(await file.arrayBuffer()))
-      if (statement.kind === 'conta') throw new Error('Este arquivo é extrato de conta: importe na aba Extrato.')
-      const next = invoiceRows(statement.rows)
-      if (!next.length) throw new Error('Não encontrei compras no arquivo.')
-      const guess = guessInvoiceMonth(card, next, today)
-      setRows(next)
-      setMonth(guess)
-      setBase(guess)
+      if (file.size > 8_000_000) throw new Error('Arquivo grande demais. Exporte um período menor.')
+      const bytes = await file.arrayBuffer()
+      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') await openPdf(bytes, lastPassword)
+      else {
+        const statement = parseStatement(decodeStatement(bytes))
+        if (statement.kind === 'conta') throw new Error('Este arquivo é extrato de conta: importe na aba Extrato.')
+        preview(statement.rows)
+      }
     } catch (error) {
-      setRows(null)
-      setMessage((error as Error).message)
+      fail(error)
     }
     input.value = ''
   }
@@ -60,9 +99,27 @@ export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
   return (
     <details>
       <summary>Importar fatura</summary>
-      <p className="meta">Exporte a fatura no app do banco em OFX (de preferência) ou CSV.</p>
-      <input type="file" accept=".ofx,.csv,.txt,text/csv,application/x-ofx" onChange={read} aria-label={`Arquivo da fatura do cartão ${card.name}`} />
+      <p className="meta">Aceita OFX ou CSV (mais precisos) e o PDF da fatura, com ou sem senha.</p>
+      <input type="file" accept=".ofx,.csv,.txt,.pdf,text/csv,application/x-ofx,application/pdf" onChange={read} aria-label={`Arquivo da fatura do cartão ${card.name}`} />
       {message && <p role="status">{message}</p>}
+      {locked && (
+        <form
+          className="panel"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void openPdf(locked, String(new FormData(e.currentTarget).get('pdf-password')).trim())
+          }}
+        >
+          <Field label="Senha do PDF" htmlFor={`password-${card.id}`}>
+            <input id={`password-${card.id}`} name="pdf-password" type="password" inputMode="numeric" autoComplete="off" required autoFocus />
+          </Field>
+          <p className="meta">Costuma ser o começo do CPF do titular, de 3 a 6 dígitos. Ela não é salva nem enviada.</p>
+          <div className="row">
+            <button className="btn" type="submit">Abrir PDF</button>
+            <button className="btn ghost" type="button" onClick={() => { setLocked(null); setMessage('') }}>Cancelar</button>
+          </div>
+        </form>
+      )}
       {rows && (
         <div className="panel">
           <Field label="Esta é a fatura que vence em" htmlFor={`invoice-${card.id}`}>
@@ -75,6 +132,12 @@ export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
             {pending.some((i) => i.status === 'ja-lancado') && `, ${pending.filter((i) => i.status === 'ja-lancado').length} já lançadas por você`}
             {items.length > pending.length && `, ${items.length - pending.length} já conhecidas`}.
           </p>
+          {printed !== undefined &&
+            (Math.abs(printed - total) < 0.005 ? (
+              <p className="meta">✓ Confere com o total impresso na fatura.</p>
+            ) : (
+              <p className="warn-text">⚠ A fatura imprime {money(printed)}. Confira os itens: pode haver saldo anterior, encargos ou linhas que não reconheci.</p>
+            ))}
           <ul className="list">
             {pending.map((i) => (
               <li key={i.importId}>

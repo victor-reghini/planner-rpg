@@ -96,3 +96,8 @@ um) e o pagamento da fatura anterior é descartado. A fatura é a que você esco
 da linha. "Parcela 2/5" cria uma compra com as 4 parcelas restantes, reconhecida nas faturas
 seguintes. Quando há um pagamento de valor exato no extrato, a fatura recebe baixa, e o relatório
 divide esse pagamento pelas categorias das compras, no mês em que foi pago.
+
+No PDF, o `pdf.js` (carregado só quando preciso) abre o arquivo no navegador, inclusive com senha, e
+`domain/pdfInvoice.ts` procura em cada linha data, descrição e valor. Cada banco monta a fatura de um
+jeito, então a regra é genérica: a prévia compara a soma com o total impresso, e OFX ou CSV continuam
+sendo mais confiáveis. PDF que é só imagem (escaneado) não é lido.

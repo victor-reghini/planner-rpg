@@ -4,6 +4,13 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.10.0] - 2026-12-24
+
+### Adicionado
+- Importação da **fatura em PDF**, inclusive com senha. O arquivo é aberto no aparelho; a senha não é
+  enviada nem gravada, só lembrada enquanto o app está aberto.
+- Conferência da soma dos itens com o total impresso na fatura.
+
 ## [0.9.1] - 2026-12-24
 
 ### Adicionado
