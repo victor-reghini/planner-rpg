@@ -12,10 +12,7 @@ const NOISE = /^(bradesco\b|data:|nome:|extrato de:|data hist[óo]rico|total\b|e
 const cents = (text: string) => Math.round(Number(text.replace(/\./g, '').replace(',', '.')) * 100)
 const iso = (date: string) => date.split('/').reverse().join('-')
 
-export interface PdfStatement extends Statement {
-  /** quantos lançamentos não fecham com o saldo impresso; 0 = leitura conferida */
-  mismatches: number
-}
+export type PdfStatement = Statement & { mismatches: number }
 
 /** null quando o PDF não é um extrato que o app conheça */
 export function parsePdfStatement(raw: string[]): PdfStatement | null {

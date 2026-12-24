@@ -10,10 +10,10 @@ export const descriptionKey = (s: string) => plain(s).replace(/[^a-z]+/g, ' ').t
 const cents = (v: number) => Math.round(v * 100)
 
 const RULES: [RegExp, string][] = [
-  [/pagamento (de |da )?fatura/, 'cartão'],
+  [/pagamento (de |da )?fatura|pagto cartao (de )?credito/, 'cartão'],
   [/\biof\b|\bjuros\b|\bencargos\b|\brotativo\b|\bmulta\b|\btarifa|anuidade/, 'taxas'],
-  [/\b(aplicacao|resgate|rdb|caixinha)\b|invest ?facil|transferencia entre contas/, TRANSFER],
-  [/emprestimo/, 'empréstimo'],
+  [/\b(aplicacao|resgate|rdb|caixinha)\b|invest ?facil|rende ?facil|transferencia entre contas/, TRANSFER],
+  [/emprestimo|\bcdc\b/, 'empréstimo'],
   [/salario/, 'salário'],
   [/supermercado|\bmercado\b(?! ?(livre|pago))|atacad|hortifruti|acougue|padaria/, 'mercado'],
   [/ifood|rappi|restaurante|lanchonete|pizzaria|hamburg|burger|mc ?donald/, 'alimentação'],

@@ -4,6 +4,15 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.12.1] - 2026-12-24
+
+### Adicionado
+- CSV do Banco do Brasil: o saldo do arquivo é aproveitado quando fecha com os lançamentos.
+- Rende Fácil conta como transferência; pagamento da fatura e crédito CDC ganham categoria própria.
+
+### Corrigido
+- Extrato aberto num mês vazio agora leva ao último mês com lançamentos, em vez de parecer que o histórico sumiu.
+
 ## [0.12.0] - 2026-12-24
 
 ### Adicionado

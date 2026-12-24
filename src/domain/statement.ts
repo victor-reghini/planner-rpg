@@ -21,8 +21,10 @@ const ACCENTED: Record<string, string> = { alimentacao: 'alimentação', servico
 
 export interface Statement {
   rows: StatementRow[]
-  /** saldo informado pelo banco (só OFX de conta) */
+  /** saldo informado pelo banco (OFX de conta e CSV do Banco do Brasil) */
   balance?: { value: number; date: string }
+  /** lançamentos que não fecham com o saldo impresso; ausente quando o arquivo não permite conferir */
+  mismatches?: number
   /** quando o arquivo diz o que é; muitos CSVs não dizem */
   kind?: 'conta' | 'cartao'
 }
@@ -164,6 +166,15 @@ function parseCsv(text: string): Statement {
         if (!when || !amount || isBalanceLine(description)) return []
         return [{ date: when, amount, description, bankId: (id >= 0 && line[id]) || undefined, ...(bank ? { category: ACCENTED[bank] ?? bank } : {}) }]
       })
+      // o Banco do Brasil fecha o CSV com "Saldo Anterior" e "S A L D O": só vale se a conta bater
+      const line = (name: string) => table.find((cells) => cells.some((c) => plain(c) === name))
+      const before = parseAmount(line('saldo anterior')?.[value] ?? '')
+      const last = line('s a l d o')
+      const closing = parseAmount(last?.[value] ?? '')
+      const asOf = parseDate(last?.[date] ?? '')
+      const cents = (v: number) => Math.round(v * 100)
+      if (before !== null && closing !== null && asOf && cents(before) + rows.reduce((s, r) => s + cents(r.amount), 0) === cents(closing))
+        return { rows, kind: 'conta', balance: { value: closing, date: asOf }, mismatches: 0 }
       return { rows, kind }
     }
   }

@@ -67,7 +67,7 @@ function Import({ store }: { store: Store }) {
   const { data, update } = store
   const [chosen, setChosen] = useState('')
   const [name, setName] = useState('')
-  const [statement, setStatement] = useState<(Statement & { mismatches?: number }) | null>(null)
+  const [statement, setStatement] = useState<Statement | null>(null)
   const [skipped, setSkipped] = useState<Set<string>>(new Set())
   const [kept, setKept] = useState<Set<string>>(new Set())
   const [message, setMessage] = useState('')
@@ -155,7 +155,7 @@ function Import({ store }: { store: Store }) {
         <>
           {statement.mismatches !== undefined &&
             (statement.mismatches === 0 ? (
-              <p className="meta">✓ Os saldos conferem com o extrato, linha a linha.</p>
+              <p className="meta">✓ Os saldos conferem com o extrato.</p>
             ) : (
               <p className="warn-text">⚠ {statement.mismatches} lançamentos não fecham com o saldo impresso. Confira antes de importar.</p>
             ))}
@@ -205,6 +205,8 @@ export function Ledger({ store }: { store: Store }) {
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Transaction | null>(null)
   const list = data.transactions.filter((t) => t.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date))
+  // um mês vazio não pode parecer que o histórico sumiu
+  const latest = data.transactions.reduce((max, t) => (t.date.slice(0, 7) > max ? t.date.slice(0, 7) : max), '')
   const categories = [...new Set(data.transactions.map((t) => t.category))].sort()
   const accountName = (id?: string) => data.accounts.find((a) => a.id === id)?.name
 
@@ -223,6 +225,9 @@ export function Ledger({ store }: { store: Store }) {
         <button className="btn ghost" aria-label="Próximo mês" onClick={() => setMonth(addMonths(month, 1))}>›</button>
       </div>
       {list.length === 0 && <p className="empty">Nenhum lançamento neste mês.</p>}
+      {list.length === 0 && latest && (
+        <button className="btn ghost" onClick={() => setMonth(latest)}>Ver {monthName(latest)}, o último mês com lançamentos</button>
+      )}
       <ul className="list">
         {list.map((t) => (
           <li key={t.id}>
