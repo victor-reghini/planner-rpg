@@ -8,8 +8,9 @@ Um módulo por vez.
 - [x] **0.3:** ideias das [referências](REFERENCIAS.md): painel do dia, campo rápido, energia, foco,
   dívidas, visão do ano, desafios e lista de compras.
 - [ ] **1. Publicação:** ~~deploy no Netlify~~ (feito) e service worker.
-- [ ] **2. Contas e dados:** ~~Firebase Auth, API em Netlify Functions, sincronização com o Neon~~
-  (código pronto, falta [configurar](NUVEM.md)). Depois: tabelas por módulo e mesclagem item a item.
+- [x] **2. Contas e dados:** login com Google, API em Netlify Functions e sincronização com o Neon
+  ([configuração](NUVEM.md)).
+- [ ] **2.1:** tabelas por módulo e mesclagem item a item entre aparelhos.
 - [ ] **3. Agenda:** Google Agenda via OAuth, sincronização automática, escrever missões na agenda.
 - [ ] **4. Claude:** conector MCP com OAuth.
 - [ ] **5. Finanças:** importação OFX/CSV e Open Finance, saldo por conta, relatórios por mês,
