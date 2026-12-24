@@ -4,6 +4,13 @@ Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://
 com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
 depois, a partir dos commits.
 
+## [0.12.0] - 2026-12-24
+
+### Adicionado
+- Importação do **extrato em PDF do Bradesco**, com conferência do saldo linha a linha.
+- Extrato em PDF também aceita senha.
+- Aplicação e resgate do Invest Fácil contam como transferência, e empréstimo vira categoria.
+
 ## [0.11.0] - 2026-12-24
 
 ### Mudou

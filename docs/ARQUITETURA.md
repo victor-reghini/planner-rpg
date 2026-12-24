@@ -101,6 +101,9 @@ No app, os dados continuam num objeto só, e as regras de `domain/` trabalham so
 
 Quem grava direto no banco precisa avançar `app_state.revision`, senão os aparelhos não percebem.
 
+No PDF (hoje só o do Bradesco), `domain/pdfStatement.ts` junta a linha de documento, valor e saldo ao
+histórico acima e abaixo dela, e compara cada saldo impresso com o anterior mais o valor.
+
 ### Fatura do cartão
 
 `domain/invoice.ts` usa o mesmo leitor. O sinal das compras é o da maioria das linhas (cada banco usa

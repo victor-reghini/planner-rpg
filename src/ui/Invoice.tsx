@@ -5,7 +5,7 @@ import { applyInvoice, guessInvoiceMonth, invoiceRows, planInvoice } from '../do
 import { descriptionKey } from '../domain/ledger'
 import { parseInvoiceLines } from '../domain/pdfInvoice'
 import { decodeStatement, parseStatement, type StatementRow } from '../domain/statement'
-import { PdfPasswordError, readPdfLines } from './readPdf'
+import { isPdf, usePdf } from './usePdf'
 import type { Card, CardPurchase } from '../domain/types'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, Sheet } from './components'
@@ -13,9 +13,6 @@ import { ConfirmButton, Field, Sheet } from './components'
 const short = (d: string) => formatDay(d, { day: 'numeric', month: 'short' })
 const monthName = (m: string) => formatDay(`${m}-01`, { month: 'long', year: 'numeric' })
 const flip = (set: Set<string>, id: string) => new Set(set.has(id) ? [...set].filter((x) => x !== id) : [...set, id])
-
-/** vale enquanto o app estiver aberto, para não repetir a cada fatura; nunca é gravada */
-let lastPassword = ''
 
 export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
   const { data, today, update } = store
@@ -25,7 +22,6 @@ export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
   const [skipped, setSkipped] = useState<Set<string>>(new Set())
   const [kept, setKept] = useState<Set<string>>(new Set())
   const [message, setMessage] = useState('')
-  const [locked, setLocked] = useState<ArrayBuffer | null>(null)
   const [printed, setPrinted] = useState<{ total?: number; spent?: number }>({})
 
   const items = rows ? planInvoice(data, card, rows, month) : []
@@ -51,22 +47,19 @@ export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
     setMessage((error as Error).message)
   }
 
-  const openPdf = async (bytes: ArrayBuffer, password: string) => {
-    setMessage('Abrindo o PDF…')
-    try {
-      const invoice = parseInvoiceLines(await readPdfLines(bytes, password || undefined), today)
-      if (password) lastPassword = password
-      setLocked(null)
-      if (!invoice.rows.length) throw new Error('Não reconheci compras neste PDF. Se o banco oferecer OFX ou CSV, use um deles.')
-      setMessage('')
-      preview(invoice.rows, invoice.due, invoice, 1)
-    } catch (error) {
-      if (!(error instanceof PdfPasswordError)) return fail(error)
-      setLocked(bytes)
-      // a senha lembrada de outra fatura pode não servir: só reclama da que a pessoa digitou agora
-      setMessage(error.wrong && password !== lastPassword ? error.message : '')
-    }
-  }
+  const pdf = usePdf(
+    (lines) => {
+      try {
+        const invoice = parseInvoiceLines(lines, today)
+        if (!invoice.rows.length) throw new Error('Não reconheci compras neste PDF. Se o banco oferecer OFX ou CSV, use um deles.')
+        preview(invoice.rows, invoice.due, invoice, 1)
+      } catch (error) {
+        fail(error)
+      }
+    },
+    fail,
+    setMessage,
+  )
 
   const read = async (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.target
@@ -74,13 +67,13 @@ export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
     if (!file) return
     setMessage('')
     setRows(null)
-    setLocked(null)
+    pdf.close()
     setSkipped(new Set())
     setKept(new Set())
     try {
       if (file.size > 8_000_000) throw new Error('Arquivo grande demais. Exporte um período menor.')
       const bytes = await file.arrayBuffer()
-      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') await openPdf(bytes, lastPassword)
+      if (isPdf(file)) await pdf.open(bytes)
       else {
         const statement = parseStatement(decodeStatement(bytes))
         if (statement.kind === 'conta') throw new Error('Este arquivo é extrato de conta: importe na aba Extrato.')
@@ -105,24 +98,7 @@ export function InvoiceImport({ store, card }: { store: Store; card: Card }) {
       <p className="meta">Aceita OFX ou CSV (mais precisos) e o PDF da fatura, com ou sem senha.</p>
       <input type="file" accept=".ofx,.csv,.txt,.pdf,text/csv,application/x-ofx,application/pdf" onChange={read} aria-label={`Arquivo da fatura do cartão ${card.name}`} />
       {message && <p role="status">{message}</p>}
-      {locked && (
-        <form
-          className="panel"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void openPdf(locked, String(new FormData(e.currentTarget).get('pdf-password')).trim())
-          }}
-        >
-          <Field label="Senha do PDF" htmlFor={`password-${card.id}`}>
-            <input id={`password-${card.id}`} name="pdf-password" type="password" inputMode="numeric" autoComplete="off" required autoFocus />
-          </Field>
-          <p className="meta">Costuma ser o começo do CPF do titular, de 3 a 6 dígitos. Ela não é salva nem enviada.</p>
-          <div className="row">
-            <button className="btn" type="submit">Abrir PDF</button>
-            <button className="btn ghost" type="button" onClick={() => { setLocked(null); setMessage('') }}>Cancelar</button>
-          </div>
-        </form>
-      )}
+      {pdf.form}
       {rows && (
         <div className="panel">
           <Field label="Esta é a fatura que vence em" htmlFor={`invoice-${card.id}`}>

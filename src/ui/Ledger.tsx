@@ -2,10 +2,12 @@ import { useState, type ChangeEvent } from 'react'
 import { formatDay } from '../domain/dates'
 import { addMonths, money } from '../domain/finance'
 import { accountBalance, applyImport, descriptionKey, planImport, setBalance } from '../domain/ledger'
+import { parsePdfStatement } from '../domain/pdfStatement'
 import { decodeStatement, parseStatement, type Statement } from '../domain/statement'
 import type { Account, Transaction } from '../domain/types'
 import { makeId, type Store } from '../store/useStore'
 import { ConfirmButton, Field, Sheet } from './components'
+import { isPdf, usePdf } from './usePdf'
 
 const short = (d: string) => formatDay(d, { day: 'numeric', month: 'short' })
 const monthName = (m: string) => formatDay(`${m}-01`, { month: 'long', year: 'numeric' })
@@ -65,7 +67,7 @@ function Import({ store }: { store: Store }) {
   const { data, update } = store
   const [chosen, setChosen] = useState('')
   const [name, setName] = useState('')
-  const [statement, setStatement] = useState<Statement | null>(null)
+  const [statement, setStatement] = useState<(Statement & { mismatches?: number }) | null>(null)
   const [skipped, setSkipped] = useState<Set<string>>(new Set())
   const [kept, setKept] = useState<Set<string>>(new Set())
   const [message, setMessage] = useState('')
@@ -78,21 +80,41 @@ function Import({ store }: { store: Store }) {
   const repeated = items.length - pending.length
   const flip = (set: Set<string>, id: string) => new Set(set.has(id) ? [...set].filter((x) => x !== id) : [...set, id])
 
+  const fail = (error: unknown) => {
+    setStatement(null)
+    setMessage((error as Error).message)
+  }
+
+  const pdf = usePdf(
+    (lines) => {
+      const found = parsePdfStatement(lines)
+      if (found) setStatement(found)
+      else fail(new Error('Não reconheci este extrato. Em PDF, por enquanto, só o do Bradesco; nos outros bancos, use OFX ou CSV.'))
+    },
+    fail,
+    setMessage,
+  )
+
   const read = async (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.target
     const file = input.files?.[0]
     if (!file) return
     setMessage('')
+    setStatement(null)
+    pdf.close()
     setSkipped(new Set())
     setKept(new Set())
     try {
       if (file.size > 3_000_000) throw new Error('Arquivo grande demais. Exporte um período menor.')
-      const read = parseStatement(decodeStatement(await file.arrayBuffer()))
-      if (read.kind === 'cartao') throw new Error('Este arquivo é de fatura de cartão: importe na aba Cartão.')
-      setStatement(read)
+      const bytes = await file.arrayBuffer()
+      if (isPdf(file)) await pdf.open(bytes)
+      else {
+        const found = parseStatement(decodeStatement(bytes))
+        if (found.kind === 'cartao') throw new Error('Este arquivo é de fatura de cartão: importe na aba Cartão.')
+        setStatement(found)
+      }
     } catch (error) {
-      setStatement(null)
-      setMessage((error as Error).message)
+      fail(error)
     }
     input.value = ''
   }
@@ -115,7 +137,7 @@ function Import({ store }: { store: Store }) {
   return (
     <section className="panel">
       <h2>Importar extrato</h2>
-      <p className="muted">No app ou site do banco, exporte o extrato da conta em OFX (de preferência) ou CSV. O arquivo é lido aqui no aparelho.</p>
+      <p className="muted">No app ou site do banco, exporte o extrato da conta em OFX (de preferência) ou CSV. O PDF do Bradesco também funciona. O arquivo é lido aqui no aparelho.</p>
       <div className="grid-2">
         <Field label="Conta" htmlFor="account">
           <select id="account" value={target} onChange={(e) => setChosen(e.target.value)}>
@@ -125,11 +147,18 @@ function Import({ store }: { store: Store }) {
         </Field>
         {target === NEW && <Field label="Apelido" htmlFor="account-name"><input id="account-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Conta principal" /></Field>}
       </div>
-      <input type="file" accept=".ofx,.csv,.txt,text/csv,application/x-ofx" onChange={read} aria-label="Arquivo do extrato" />
+      <input type="file" accept=".ofx,.csv,.txt,.pdf,text/csv,application/x-ofx,application/pdf" onChange={read} aria-label="Arquivo do extrato" />
       {message && <p role="status">{message}</p>}
+      {pdf.form}
 
       {statement && (
         <>
+          {statement.mismatches !== undefined &&
+            (statement.mismatches === 0 ? (
+              <p className="meta">✓ Os saldos conferem com o extrato, linha a linha.</p>
+            ) : (
+              <p className="warn-text">⚠ {statement.mismatches} lançamentos não fecham com o saldo impresso. Confira antes de importar.</p>
+            ))}
           <p>
             <strong>{pending.filter((i) => i.status === 'novo').length} novos</strong>
             {pending.some((i) => i.status === 'ja-lancado') && `, ${pending.filter((i) => i.status === 'ja-lancado').length} já lançados por você`}
