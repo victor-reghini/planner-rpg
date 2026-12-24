@@ -301,8 +301,9 @@ function Cards({ store }: { store: Store }) {
           .reduce((s, p) => {
             const first = startMonth(card, p)
             let open = 0
+            // faturas de meses passados não seguram mais o limite, mesmo sem baixa (histórico importado)
             for (let i = 0; i < p.installments; i++)
-              if (!data.payments.some((x) => x.key === `fatura:${card.id}:${addMonths(first, i)}`)) open += p.amount / p.installments
+              if (addMonths(first, i) >= today.slice(0, 7) && !data.payments.some((x) => x.key === `fatura:${card.id}:${addMonths(first, i)}`)) open += p.amount / p.installments
             return s + open
           }, 0)
         const months = data.cardPurchases.filter((p) => p.cardId === card.id).map((p) => startMonth(card, p)).sort()

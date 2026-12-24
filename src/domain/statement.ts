@@ -7,7 +7,17 @@ export interface StatementRow {
   description: string
   /** identificador do banco, quando o arquivo traz */
   bankId?: string
+  /** categoria do banco, já no nome usado pelo app */
+  category?: string
 }
+
+/** categorias que o CSV do Nubank traz; códigos internos ficam de fora */
+const BANK_CATEGORIES: Record<string, string> = {
+  supermercado: 'mercado', restaurante: 'alimentacao', educacao: 'estudos', charge: 'taxas', tax_foreign: 'taxas',
+  casa: 'casa', servicos: 'servicos', transporte: 'transporte', saude: 'saude', lazer: 'lazer', eletronicos: 'eletronicos',
+  vestuario: 'vestuario', viagem: 'viagem',
+}
+const ACCENTED: Record<string, string> = { alimentacao: 'alimentação', servicos: 'serviços', saude: 'saúde', eletronicos: 'eletrônicos', vestuario: 'vestuário' }
 
 export interface Statement {
   rows: StatementRow[]
@@ -41,7 +51,8 @@ function parseDate(text: string): string | null {
   const s = text.trim()
   const br = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})\b/)
   if (br) return isoDate(Number(br[3]!.length === 2 ? `20${br[3]}` : br[3]), Number(br[2]), Number(br[1]))
-  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  // a Caixa escreve 20240102
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/) ?? s.match(/^(\d{4})(\d{2})(\d{2})$/)
   return iso ? isoDate(Number(iso[1]), Number(iso[2]), Number(iso[3])) : null
 }
 
@@ -125,7 +136,7 @@ function parseCsv(text: string): Statement {
     for (let h = 0; h < Math.min(20, table.length); h++) {
       const header = table[h]!.map(plain)
       const find = (pattern: RegExp) => header.findIndex((name) => pattern.test(name))
-      const date = find(/^(data|date)\b/)
+      const date = find(/^(data|date)(\b|_)/)
       const value = find(/^(valor|amount|value)\b/)
       const credit = find(/^(credito|entrada)/)
       const debit = find(/^(debito|saida)/)
@@ -134,6 +145,9 @@ function parseCsv(text: string): Statement {
       const kind = header.includes('title') && header.includes('amount') ? 'cartao' : undefined
       const texts = header.flatMap((name, i) => (/^(descricao|historico|lancamento|memo|detalhe|title|estabelecimento)/.test(name) && i !== date ? [i] : []))
       const id = find(/^(identificador|fitid|id$)/)
+      const category = find(/^(category|categoria)$/)
+      // coluna "D" ou "C" com o valor sempre positivo (Caixa)
+      const direction = find(/^deb_?cred|^d\/c$/)
 
       const rows = table.slice(h + 1).flatMap((line): StatementRow[] => {
         const when = parseDate(line[date] ?? '')
@@ -143,9 +157,12 @@ function parseCsv(text: string): Statement {
           const out = parseAmount(line[debit] ?? '')
           amount = out ? -Math.abs(out) : parseAmount(line[credit] ?? '')
         }
+        const side = line[direction]?.toUpperCase()
+        if (amount && (side === 'D' || side === 'C')) amount = side === 'D' ? -Math.abs(amount) : Math.abs(amount)
+        const bank = BANK_CATEGORIES[plain(line[category] ?? '')]
         const description = [...new Set(texts.map((i) => line[i] ?? '').filter(Boolean))].join(' - ').slice(0, 140)
         if (!when || !amount || isBalanceLine(description)) return []
-        return [{ date: when, amount, description, bankId: (id >= 0 && line[id]) || undefined }]
+        return [{ date: when, amount, description, bankId: (id >= 0 && line[id]) || undefined, ...(bank ? { category: ACCENTED[bank] ?? bank } : {}) }]
       })
       return { rows, kind }
     }

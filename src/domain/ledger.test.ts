@@ -43,6 +43,18 @@ describe('leitura de extratos', () => {
     expect(parseStatement('Data;Histórico;Crédito;Débito\n2026-03-04;Depósito;100,00;\n2026-03-05;Saque;;50,00').rows.map((r) => r.amount)).toEqual([100, -50])
   })
 
+  it('entende o TXT da Caixa, com data AAAAMMDD e coluna de débito ou crédito', () => {
+    const caixa = '"Conta";"Data_Mov";"Nr_Doc";"Historico";"Valor";"Deb_Cred"\n"000";"20240102";"000000";"SALDO DIA";"0.00";"C"\n"000";"20240103";"000000";"DEB IOF";"1.50";"D"\n"000";"20240104";"123456";"CRED PIX";"20.00";"C"'
+    expect(parseStatement(caixa).rows.map((r) => [r.date, r.amount])).toEqual([['2024-01-03', -1.5], ['2024-01-04', 20]])
+    expect(categorize('DEB IOF', [])).toBe('taxas')
+  })
+
+  it('usa a categoria do banco quando não sabe outra melhor', () => {
+    const [a, b, c] = parseStatement('date,category,title,amount\n2024-01-02,restaurante,Cantina,10\n2024-01-03,payment,Loja,10\n2024-01-04,supermercado,Uber,10').rows
+    expect([a!.category, b!.category, c!.category]).toEqual(['alimentação', undefined, 'mercado'])
+    expect([categorize('Cantina', [], a!.category), categorize('Uber', [], c!.category)]).toEqual(['alimentação', 'transporte'])
+  })
+
   it('lê valores e textos nos formatos comuns', () => {
     expect(['R$ 1.234,56', '1,234.56', '-10', '10,00 D', '10,00 C', '(12,00)', '1.500', 'abc'].map(parseAmount)).toEqual([1234.56, 1234.56, -10, -10, 10, -12, 1500, null])
     expect(decodeStatement(new Uint8Array([0x53, 0x61, 0x6c, 0xe1, 0x72, 0x69, 0x6f]).buffer)).toBe('Salário')

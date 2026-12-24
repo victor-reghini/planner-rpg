@@ -11,6 +11,7 @@ const cents = (v: number) => Math.round(v * 100)
 
 const RULES: [RegExp, string][] = [
   [/pagamento (de |da )?fatura/, 'cartão'],
+  [/\biof\b|\bjuros\b|\btarifa|anuidade/, 'taxas'],
   [/\b(aplicacao|resgate|rdb|caixinha)\b|transferencia entre contas/, TRANSFER],
   [/salario/, 'salário'],
   [/supermercado|\bmercado\b(?! ?(livre|pago))|atacad|hortifruti|acougue|padaria/, 'mercado'],
@@ -25,13 +26,13 @@ const RULES: [RegExp, string][] = [
   [/faculdade|curso|escola|udemy|alura|livraria/, 'estudos'],
 ]
 
-/** o que você já escolheu para a mesma descrição vale mais que as regras */
-export function categorize(description: string, history: { description: string; category: string }[]): string {
+/** o que você já escolheu para a mesma descrição vale mais que as regras, e elas mais que a categoria do banco */
+export function categorize(description: string, history: { description: string; category: string }[], bank = 'outros'): string {
   const key = descriptionKey(description)
   const known = key ? [...history].reverse().find((t) => t.category !== 'outros' && descriptionKey(t.description) === key) : undefined
   if (known) return known.category
   const text = plain(description)
-  return RULES.find(([pattern]) => pattern.test(text))?.[1] ?? 'outros'
+  return RULES.find(([pattern]) => pattern.test(text))?.[1] ?? bank
 }
 
 // ---------- importação ----------
@@ -65,7 +66,7 @@ export function planImport(data: AppData, accountId: string, rows: StatementRow[
     const n = seen.get(base) ?? 0
     seen.set(base, n + 1)
     const importId = n ? `${base}.${n}` : base
-    const item = { row, importId, category: categorize(row.description, [...data.cardPurchases, ...data.transactions]) }
+    const item = { row, importId, category: categorize(row.description, [...data.cardPurchases, ...data.transactions], row.category) }
     if (imported.has(importId)) return { ...item, status: 'repetido' }
 
     const distance = (t: Transaction) => Math.abs(diffDays(t.date, row.date))

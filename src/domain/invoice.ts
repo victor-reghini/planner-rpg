@@ -67,7 +67,7 @@ export function planInvoice(data: AppData, card: Card, rows: StatementRow[], mon
     const n = seen.get(base) ?? 0
     seen.set(base, n + 1)
     const importId = n ? `${base}.${n}` : base
-    const item = { row, name, part, of, importId, category: categorize(name, history) }
+    const item = { row, name, part, of, importId, category: categorize(name, history, row.category) }
     if (imported.has(importId)) return { ...item, status: 'repetido' }
 
     const value = -cents(row.amount)
