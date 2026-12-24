@@ -1,0 +1,51 @@
+# Changelog
+
+Histórico de versões do Planner RPG, no formato de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
+com [versionamento semântico](https://semver.org/lang/pt-BR/). As versões 0.1.0 a 0.3.0 foram numeradas
+depois, a partir dos commits.
+
+## [0.4.0] - 2026-12-24
+
+### Adicionado
+- App publicado em https://planner-rpg.netlify.app, com deploy automático a partir da `main`.
+- Login com Google (Firebase Authentication).
+- Sincronização entre aparelhos com Postgres (Neon) por Netlify Function, com controle de revisão,
+  uso sem rede e escolha do que manter em caso de conflito.
+- Lista de e-mails liberados para usar a nuvem (`ALLOWED_EMAILS`).
+- Documentação de configuração (`docs/NUVEM.md`), README revisado e este changelog.
+
+### Alterado
+- Abas abertas no mesmo navegador passam a acompanhar as mudanças umas das outras.
+
+### Corrigido
+- Build bloqueado pela varredura de segredos da Netlify: a configuração pública do Firebase foi liberada.
+
+## [0.3.0] - 2026-12-23
+
+### Adicionado
+- Painel do dia com saudação, anel de progresso e faixa da semana.
+- Campo rápido para criar água, sono, gasto, compromisso ou tarefa a partir de uma frase.
+- Copo d'água, cronômetro de foco e registro de energia, humor e uma linha do dia.
+- Visão do ano e equilíbrio entre áreas.
+- Aba de dívidas e valor que dá para gastar por dia.
+- Desafios de vários dias e lista de compras.
+
+### Alterado
+- Energia 1 ou 2 deixa o dia mais leve.
+
+## [0.2.0] - 2026-12-23
+
+### Adicionado
+- Módulos de treino, alimentação, corpo, biblioteca e finanças.
+- "Posso comprar?", assinaturas, faturas e vencimentos.
+- Gráfico radar dos atributos.
+- Hábitos ligados aos módulos e planos prontos.
+
+## [0.1.0] - 2026-12-23
+
+### Adicionado
+- Primeiro protótipo: tarefas, objetivos e missões diárias ajustadas à carga do dia.
+- Agenda manual e importação de `.ics`.
+- Áreas da vida, XP, moedas, sequência, conquistas e loja de recompensas.
+- Importação de dados por meio do Claude (copiar e colar).
+- Backup manual e proposta de esquema do banco.

@@ -1,17 +1,86 @@
 # Planner RPG
 
-No ar em https://planner-rpg.netlify.app (cada push na `main` gera um novo deploy).
-Para ligar o login e a sincronização, veja [docs/NUVEM.md](docs/NUVEM.md).
+Planner anual no estilo RPG: um planner, habit tracker e life tracker em que o desenvolvimento pessoal
+funciona como um jogo. Suas tarefas e objetivos viram missões diárias, ajustadas à sua agenda.
 
-Planner, habit tracker e life tracker gamificado. Suas tarefas e objetivos viram missões diárias,
-ajustadas à sua agenda.
+- **App:** https://planner-rpg.netlify.app
+- **Versão:** 0.4.0 ([histórico de alterações](CHANGELOG.md))
+- **Estado:** protótipo em evolução, um módulo por vez ([roadmap](docs/ROADMAP.md))
 
-Módulos: treino, alimentação, corpo, biblioteca e finanças. Hábitos ligados a eles se concluem sozinhos.
+## O que o app faz
 
-## Rodar
+| Área | Recursos |
+|---|---|
+| Hoje | Missões do dia, anel de progresso, semana, campo rápido, água, foco, energia e humor |
+| Plano | Tarefas, hábitos, objetivos, planos prontos e desafios |
+| Agenda | Compromissos manuais, importação de `.ics` e contas a vencer |
+| Treino | Rotinas, sessão ao vivo com descanso, corrida, histórico e recordes |
+| Alimentação | Refeições, calorias e macros, água e lista de compras |
+| Corpo | Peso, percentual de gordura e medidas |
+| Biblioteca | Livros, progresso de leitura e resenhas |
+| Finanças | Lançamentos, contas, assinaturas, cartão, dívidas e "posso comprar?" |
+| Herói | Níveis, moedas, conquistas, gráfico radar, visão do ano e loja de recompensas |
+
+Hábitos ligados a um módulo (água, treino, leitura e outros) se concluem sozinhos quando o registro
+é feito no módulo.
+
+## Como usar
+
+1. Abra o app. O primeiro acesso mostra dados de exemplo; toque em **Começar do zero**.
+2. Cadastre tarefas e objetivos em **Plano** e compromissos em **Agenda**.
+3. Para usar em mais de um aparelho, entre com Google em **Herói → Conta**.
+4. No celular, use "Adicionar à tela de início". Ainda não há uso offline do site.
+
+Sem login, os dados ficam só no navegador; faça backup em **Herói**. Com login, só os e-mails
+liberados na configuração usam a nuvem.
+
+## Informações técnicas
+
+### Stack
+
+| Camada | Tecnologia |
+|---|---|
+| Interface | React 19, TypeScript 7, Vite 8, CSS próprio |
+| Login | Firebase Authentication (Google) |
+| API | Netlify Functions (`/api/state`) |
+| Banco | Neon (PostgreSQL), via `@neondatabase/serverless` |
+| Testes | Vitest 5, com PGlite como Postgres nos testes da API |
+| Hospedagem | Netlify, com deploy automático a cada push na `main` |
+| Node | 22 |
+
+### Arquitetura
+
+```mermaid
+graph LR
+  A[App React<br/>cópia local] -->|login| F[Firebase Auth]
+  A -->|ID token| N[Netlify Function<br/>/api/state]
+  N -->|SQL| D[(Neon Postgres)]
+```
+
+- O navegador não acessa o banco. A função confere o ID token e usa apenas o usuário do token.
+- Cada usuário tem um documento na tabela `app_state`, com número de revisão. Gravação baseada em
+  revisão antiga é recusada, e o app pergunta qual versão manter.
+
+### Estrutura
+
+```
+src/domain/          regras puras e testadas (missões, XP, finanças, treino, nutrição)
+src/store/           cópia local dos dados
+src/cloud/           login e sincronização
+src/ui/              telas
+server/              API: confere o token e grava o documento
+netlify/functions/   ponto de entrada da API
+db/                  esquema normalizado proposto para as próximas etapas
+docs/                documentação
+```
+
+### Rodar
 
 ```bash
 npm install
+```
+
+```bash
 npm run dev
 ```
 
@@ -23,12 +92,26 @@ npm test
 npm run build
 ```
 
-## Estado
+`npm run dev` roda sem a API. Para testar login e sincronização localmente, veja
+[docs/NUVEM.md](docs/NUVEM.md).
 
-Protótipo. Sem login, os dados ficam no `localStorage`; com a [nuvem configurada](docs/NUVEM.md), sincronizam
-entre aparelhos. O primeiro acesso mostra dados de exemplo.
+### Variáveis de ambiente (Netlify)
 
-- [Arquitetura e regras das missões](docs/ARQUITETURA.md)
-- [Integração com o Claude](docs/INTEGRACAO-CLAUDE.md)
+| Nome | Uso |
+|---|---|
+| `VITE_FIREBASE_API_KEY` | configuração pública do app web do Firebase |
+| `VITE_FIREBASE_PROJECT_ID` | projeto do Firebase (app e API) |
+| `DATABASE_URL` | conexão com o Neon (secreta) |
+| `ALLOWED_EMAILS` | contas que podem usar a nuvem |
+
+Sem as variáveis, o app funciona só no navegador.
+
+## Documentação
+
+- [Changelog](CHANGELOG.md)
 - [Roadmap](docs/ROADMAP.md)
-- [Esquema do banco](db/schema.sql)
+- [Arquitetura e regras das missões](docs/ARQUITETURA.md)
+- [Login e banco de dados](docs/NUVEM.md)
+- [Integração com o Claude](docs/INTEGRACAO-CLAUDE.md)
+- [Referências visuais](docs/REFERENCIAS.md)
+- [Esquema do banco proposto](db/schema.sql)
